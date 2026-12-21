@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>香港交通路線查詢系統 — 巴士實時到站・港鐵路線規劃</title>
-  <meta name="description" content="香港公共交通路線查詢系統，提供點對點路線規劃、九巴/城巴/隧巴實時到站時間預報，以及完整港鐵十條路線互動地圖與車程車費查詢。" />
+  <title>香港交通路線查詢系統 — 巴士・專線小巴實時到站・港鐵路線規劃</title>
+  <meta name="description" content="香港公共交通路線查詢系統，提供點對點路線規劃、九巴/城巴實時到站、全港專線小巴(綠Van)路線及實時到站預報，以及港鐵十條路線互動地圖。" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="香港交通查詢" />
   <meta name="theme-color" content="#0f62fe" />
@@ -130,7 +130,7 @@
             香港交通路線查詢系統
           </h1>
           <p class="text-xs text-[var(--muted-foreground)] truncate">
-            巴士實時到站預報・港鐵全網路線及車費規劃
+            巴士・專線小巴實時到站預報・港鐵全網路線及車費規劃
           </p>
         </div>
       </div>
@@ -146,7 +146,7 @@
         <!-- Data Source Button -->
         <button id="btn-live-api" type="button"
           class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-medium text-[var(--foreground)] transition-colors flex items-center gap-1.5"
-          title="連接香港政府 data.gov.hk 九巴及港鐵實時開放數據 API">
+          title="連接香港政府 data.gov.hk 九巴、城巴、專線小巴及港鐵實時開放數據 API">
           <span id="api-status-dot" class="w-2 h-2 rounded-full bg-[var(--warning)] shrink-0"></span>
           <span id="api-status-label">連線實時數據</span>
         </button>
@@ -173,6 +173,12 @@
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>
           巴士實時到站
           <span id="saved-count-badge" class="hidden px-1.5 py-0.5 rounded-full text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold tabular-nums">0</span>
+        </button>
+        <button id="tab-gmb" role="tab" aria-selected="false" data-tab="gmb"
+          class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-2 shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="11" rx="2"/><path d="M3 11h18"/><path d="M8 6v5"/><path d="M14 6v5"/><circle cx="7.5" cy="17.5" r="1.5"/><circle cx="16.5" cy="17.5" r="1.5"/></svg>
+          香港小巴路線
+          <span id="gmb-saved-count-badge" class="hidden px-1.5 py-0.5 rounded-full text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)] font-semibold tabular-nums">0</span>
         </button>
         <button id="tab-mtr" role="tab" aria-selected="false" data-tab="mtr"
           class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-2 shrink-0">
@@ -315,6 +321,63 @@
             </button>
           </div>
           <div id="bus-detail-content"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PANEL 2B: HK GREEN MINIBUS (GMB) ==================== -->
+    <section id="panel-gmb" class="hidden space-y-4">
+      <!-- Saved Minibus Stops Strip -->
+      <div id="gmb-saved-stops-section" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
+            <span>★ 已收藏常用小巴站</span>
+          </div>
+          <span class="text-xs text-[var(--muted-foreground)]">data.etagmb.gov.hk 實時倒數</span>
+        </div>
+        <div id="gmb-saved-stops-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- GMB Route List & Full Official Directory Sidebar -->
+        <div id="gmb-list-pane" class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 min-w-0">
+                <input id="gmb-search" type="text" placeholder="輸入小巴路線號碼或地區（如 1、4C、27M、101M、西貢）"
+                  class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <button id="gmb-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
+              </div>
+              <button id="btn-gmb-live-lookup" type="button"
+                class="px-3 py-2 rounded-lg text-white text-xs font-semibold hover:opacity-90 shrink-0 whitespace-nowrap"
+                style="background:#008751"
+                title="直接向運輸署 data.etagmb.gov.hk 查詢此專線小巴路線實時到站">
+                查小巴
+              </button>
+            </div>
+
+            <!-- Region Filter Pills -->
+            <div id="gmb-region-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
+              <button type="button" data-reg="ALL" class="gmb-reg-btn px-2.5 py-1 rounded-md text-xs font-semibold text-white" style="background:#008751">全港小巴</button>
+              <button type="button" data-reg="HKI" class="gmb-reg-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">港島 HKI</button>
+              <button type="button" data-reg="KLN" class="gmb-reg-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">九龍 KLN</button>
+              <button type="button" data-reg="NT" class="gmb-reg-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">新界 NT</button>
+            </div>
+          </div>
+
+          <div id="gmb-route-list" class="max-h-[600px] overflow-y-auto"></div>
+        </div>
+
+        <!-- GMB Route Detail & Stop ETAs -->
+        <div id="gmb-detail-pane" class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden min-w-0">
+          <!-- Mobile Back Button -->
+          <div id="gmb-mobile-back" class="hidden lg:hidden px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--content)]">
+            <button type="button" id="btn-gmb-back" class="text-xs font-semibold text-[var(--link)] flex items-center gap-1">
+              ← 返回小巴路線列表
+            </button>
+          </div>
+          <div id="gmb-detail-content"></div>
         </div>
       </div>
     </section>
@@ -1073,6 +1136,47 @@
     ];
 
     // =========================================================================
+    // 2B. HONG KONG GREEN MINIBUS (GMB / 專線小巴) FEATURED ROUTES & REGIONS
+    //     Full official directory (~350+ routes) is loaded live from https://data.etagmb.gov.hk/route
+    // =========================================================================
+    const GMB_REGION_META = {
+      HKI: { code: 'HKI', name: '港島', fullName: '港島專線小巴', color: '#008751' },
+      KLN: { code: 'KLN', name: '九龍', fullName: '九龍專線小巴', color: '#057A55' },
+      NT:  { code: 'NT',  name: '新界', fullName: '新界專線小巴', color: '#046C4E' }
+    };
+
+    const GMB_FEATURED_ROUTES = [
+      // Hong Kong Island (HKI)
+      { region: 'HKI', code: '1',   orig: '中環(香港站)', dest: '山頂', mtr: ['HOK','CEN'] },
+      { region: 'HKI', code: '4C',  orig: '香港仔(石排灣)', dest: '銅鑼灣(景隆街)', mtr: ['CAB','WCH'] },
+      { region: 'HKI', code: '10',  orig: '銅鑼灣(謝斐道)', dest: '數碼港', mtr: ['CAB','HKU'] },
+      { region: 'HKI', code: '28',  orig: '上碧瑤灣', dest: '銅鑼灣(新會道)', mtr: ['CAB','CEN'] },
+      { region: 'HKI', code: '40',  orig: '赤柱村', dest: '銅鑼灣(登龍街)', mtr: ['CAB','OCP'] },
+      { region: 'HKI', code: '54',  orig: '中環碼頭', dest: '瑪麗醫院', mtr: ['CEN','SYP','HKU'] },
+      { region: 'HKI', code: '69',  orig: '數碼港', dest: '鰂魚涌(船塢里)', mtr: ['QUB','TAK'] },
+      // Kowloon (KLN)
+      { region: 'KLN', code: '2',   orig: '黃埔花園', dest: '又一城(九龍塘站)', mtr: ['WHA','KOT'] },
+      { region: 'KLN', code: '3',   orig: '尖沙咀(亞士厘道)', dest: '大角咀(大同新邨)', mtr: ['TST','MOK','OLY'] },
+      { region: 'KLN', code: '12',  orig: '白田', dest: '旺角東站', mtr: ['SKM','MKK','MOK'] },
+      { region: 'KLN', code: '16',  orig: '扎山道(彩雲邨)', dest: '坪石邨(彩虹站)', mtr: ['CHH'] },
+      { region: 'KLN', code: '27M', orig: '樂富', dest: '旺角(快富街)', mtr: ['LOF','MOK','PRE'] },
+      { region: 'KLN', code: '37M', orig: '黃大仙站', dest: '慈雲山(北)', mtr: ['WTS'] },
+      { region: 'KLN', code: '54S', orig: '順利紀律部隊宿舍', dest: '黃大仙', mtr: ['WTS','CHH'] },
+      { region: 'KLN', code: '79M', orig: '嘉峰臺', dest: '黃大仙站', mtr: ['WTS'] },
+      // New Territories (NT)
+      { region: 'NT',  code: '1',    orig: '西貢', dest: '德福花園(九龍灣站)', mtr: ['CHH','KOB'] },
+      { region: 'NT',  code: '1A',   orig: '西貢', dest: '新蒲崗(采頤花園)', mtr: ['CHH','DIH'] },
+      { region: 'NT',  code: '20K',  orig: '大埔墟站', dest: '三門仔', mtr: ['TAP'] },
+      { region: 'NT',  code: '44',   orig: '屯門碼頭', dest: '上水站', mtr: ['TUM','SHS'] },
+      { region: 'NT',  code: '87K',  orig: '大學站', dest: '錦英苑(馬鞍山)', mtr: ['UNI','MOS'] },
+      { region: 'NT',  code: '88D',  orig: '宏福花園', dest: '青衣站', mtr: ['TSY'] },
+      { region: 'NT',  code: '101M', orig: '坑口站', dest: '西貢', mtr: ['HAH'] },
+      { region: 'NT',  code: '113',  orig: '坑口村', dest: '峻瀅(康城)', mtr: ['HAH','LHP'] },
+      { region: 'NT',  code: '403',  orig: '石籬(梨貝街)', dest: '沙田圍', mtr: ['STW','SHT'] },
+      { region: 'NT',  code: '807K', orig: '大學站', dest: '井頭(馬鞍山)', mtr: ['UNI','WKS'] }
+    ];
+
+    // =========================================================================
     // 3. STATE & SAFE STORAGE
     // =========================================================================
     const state = {
@@ -1085,13 +1189,24 @@
       expandedBusStopId: null,
       busOpFilter: 'ALL',
       busSearchQuery: '',
+      // Green Minibus (GMB) state
+      gmbRegionFilter: 'ALL', // ALL | HKI | KLN | NT
+      gmbSearchQuery: '',
+      selectedGmbRegion: 'NT',
+      selectedGmbCode: '101M',
+      selectedGmbVarIdx: 0,
+      selectedGmbDirIdx: 0,
+      expandedGmbStopSeq: 1,
+      gmbSavedStops: [], // { region, routeCode, routeId, routeSeq, stopSeq, stopId, stopName, destName }
+      gmbAllRoutes: { HKI: [], KLN: [], NT: [], loaded: false, loading: false },
+      // MTR state
       selectedMtrLine: 'TWL',
       selectedMtrStation: 'ADM',
       mtrViewMode: 'map', // map | list
       highlightedRouteStations: null,
       highlightedRouteEdges: null,
       savedStops: [], // { busId, operator, route, dir, stopId, seq, stopName, destName }
-      liveApiMode: true, // Always connect directly to data.etabus.gov.hk / rt.data.gov.hk
+      liveApiMode: true,
       lastRefreshSec: 0
     };
 
@@ -1107,17 +1222,19 @@
       }
     };
 
-    // Only keep saved stops that have genuine official stopIds (v2 key clears legacy unlinked presets)
     state.savedStops = storage.get('hk_transit_saved_stops_v2', []);
+    state.gmbSavedStops = storage.get('hk_transit_gmb_saved_v1', []);
 
     // =========================================================================
     // 4. TIME & 100% REAL OFFICIAL HK GOV OPEN DATA ENGINE
     //    - KMB / LWB: https://data.etabus.gov.hk/v1/transport/kmb/...
     //    - Citybus:   https://rt.data.gov.hk/v2/transport/citybus/...
+    //    - Green GMB: https://data.etagmb.gov.hk/...
     //    - MTR:       https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php
     // =========================================================================
     const KMB_API = 'https://data.etabus.gov.hk/v1/transport/kmb';
     const CTB_API = 'https://rt.data.gov.hk/v2/transport/citybus';
+    const GMB_API = 'https://data.etagmb.gov.hk';
     const POLL_INTERVAL_SEC = 20;
 
     function getHKNow() {
@@ -1845,7 +1962,7 @@
       if (!dot || !lbl) return;
       if (ok) {
         dot.className = 'w-2 h-2 rounded-full bg-[var(--success)] eta-live-dot shrink-0';
-        lbl.textContent = 'data.etabus.gov.hk 已連線';
+        lbl.textContent = '政府實時數據已連線';
       } else {
         dot.className = 'w-2 h-2 rounded-full bg-[var(--error)] shrink-0';
         lbl.textContent = '無法連線官方 API';
@@ -1854,7 +1971,7 @@
 
     async function tryConnectLiveAPI() {
       const lbl = document.getElementById('api-status-label');
-      if (lbl) lbl.textContent = '連線 data.etabus.gov.hk...';
+      if (lbl) lbl.textContent = '連線政府實時 API...';
       try {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), 6000);
@@ -1862,10 +1979,14 @@
         clearTimeout(t);
         if (res.ok) {
           markApiConnected(true);
+          fetchGmbAllRoutes();
           const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
           if (state.activeTab === 'bus' && bus) {
             ensureLiveBusRoute(bus, state.busDirection, true);
             pollSavedStopsLive();
+          } else if (state.activeTab === 'gmb') {
+            ensureLiveGmbSelection(true);
+            pollGmbSavedStopsLive();
           } else if (state.activeTab === 'mtr') {
             renderMtrStationDetail();
           } else if (state.activeTab === 'planner') {
@@ -1875,6 +1996,284 @@
         }
       } catch {}
       markApiConnected(false);
+    }
+
+    // =========================================================================
+    // 4C. HONG KONG GREEN MINIBUS (GMB) OFFICIAL OPEN DATA ENGINE
+    //     Base URL: https://data.etagmb.gov.hk (Transport Department)
+    // =========================================================================
+    const liveGmbVarCache = {};      // "${region}:${code}" -> { variations: [...], fetchedAt, error }
+    const liveGmbStopsCache = {};    // "${routeId}:${routeSeq}" -> { stops: [...], dataTimestamp }
+    const liveGmbEtaCache = {};      // "${routeId}:${routeSeq}:${stopSeq}" -> { status, items, generatedTs, fetchedAt }
+    const liveGmbViewState = { loading: false, error: null, lastSyncTs: '' };
+
+    // Hydrate cached GMB directory from localStorage if available
+    (function initCachedGmbDir() {
+      const cached = storage.get('hk_gmb_all_routes_v1', null);
+      if (cached && Array.isArray(cached.HKI) && cached.HKI.length > 0) {
+        state.gmbAllRoutes = { HKI: cached.HKI, KLN: cached.KLN || [], NT: cached.NT || [], loaded: true, loading: false };
+      }
+    })();
+
+    async function fetchGmbAllRoutes() {
+      if (state.gmbAllRoutes.loading) return state.gmbAllRoutes;
+      state.gmbAllRoutes.loading = true;
+      try {
+        const res = await fetch(`${GMB_API}/route`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const r = json?.data?.routes;
+        if (r && (r.HKI || r.KLN || r.NT)) {
+          const sortRoutes = (arr) => [...(arr || [])].sort((a, b) => {
+            const na = parseInt(a, 10), nb = parseInt(b, 10);
+            if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+            return String(a).localeCompare(String(b));
+          });
+          state.gmbAllRoutes = {
+            HKI: sortRoutes(r.HKI),
+            KLN: sortRoutes(r.KLN),
+            NT: sortRoutes(r.NT),
+            loaded: true,
+            loading: false
+          };
+          storage.set('hk_gmb_all_routes_v1', {
+            HKI: state.gmbAllRoutes.HKI,
+            KLN: state.gmbAllRoutes.KLN,
+            NT: state.gmbAllRoutes.NT
+          });
+          if (state.activeTab === 'gmb') {
+            renderGmbRegionPills();
+            renderGmbList();
+          }
+        }
+      } catch {
+        state.gmbAllRoutes.loading = false;
+      }
+      return state.gmbAllRoutes;
+    }
+
+    function summarizeGmbHeadways(headways) {
+      if (!Array.isArray(headways) || headways.length === 0) {
+        return { hours: '按營辦商時間表', freq: '實時 GPS 預報' };
+      }
+      let minStart = null, maxEnd = null, minFreq = Infinity, maxFreq = 0;
+      headways.forEach(h => {
+        if (h.start_time) {
+          const st = h.start_time.slice(0, 5);
+          if (!minStart || st < minStart) minStart = st;
+        }
+        if (h.end_time) {
+          const et = h.end_time.slice(0, 5);
+          if (!maxEnd || et > maxEnd) maxEnd = et;
+        }
+        if (typeof h.frequency === 'number' && h.frequency > 0) {
+          if (h.frequency < minFreq) minFreq = h.frequency;
+          const up = (typeof h.frequency_upper === 'number' && h.frequency_upper > h.frequency) ? h.frequency_upper : h.frequency;
+          if (up > maxFreq) maxFreq = up;
+        }
+      });
+      const hours = (minStart && maxEnd) ? `${minStart} - ${maxEnd}` : (minStart ? `${minStart} 起` : '按時間表');
+      const freq = minFreq < Infinity ? (minFreq === maxFreq ? `每 ${minFreq} 分鐘` : `每 ${minFreq}-${maxFreq} 分鐘`) : '固定班次';
+      return { hours, freq };
+    }
+
+    async function fetchGmbRouteVariations(region, routeCode) {
+      const reg = region.toUpperCase();
+      const code = routeCode.trim().toUpperCase();
+      const key = `${reg}:${code}`;
+      if (liveGmbVarCache[key] && liveGmbVarCache[key].variations.length > 0 && (Date.now() - liveGmbVarCache[key].fetchedAt < 300000)) {
+        return liveGmbVarCache[key].variations;
+      }
+      const res = await fetch(`${GMB_API}/route/${encodeURIComponent(reg)}/${encodeURIComponent(code)}`);
+      if (!res.ok) return null;
+      const json = await res.json();
+      const arr = json?.data;
+      if (!Array.isArray(arr) || arr.length === 0) return null;
+
+      liveGmbVarCache[key] = { variations: arr, fetchedAt: Date.now(), error: null };
+
+      // Upsert into GMB_FEATURED_ROUTES so sidebar shows official origin & destination
+      const primaryDir = arr[0]?.directions?.[0];
+      if (primaryDir) {
+        const existing = GMB_FEATURED_ROUTES.find(x => x.region === reg && x.code.toUpperCase() === code);
+        if (existing) {
+          existing.orig = primaryDir.orig_tc || existing.orig;
+          existing.dest = primaryDir.dest_tc || existing.dest;
+        } else {
+          GMB_FEATURED_ROUTES.unshift({
+            region: reg,
+            code,
+            orig: primaryDir.orig_tc || '',
+            dest: primaryDir.dest_tc || '',
+            mtr: [...inferNearbyMtr(primaryDir.orig_tc || ''), ...inferNearbyMtr(primaryDir.dest_tc || '')]
+          });
+        }
+      }
+      return arr;
+    }
+
+    async function fetchLiveGmbStopEta(routeId, routeSeq, stopSeq) {
+      const key = `${routeId}:${routeSeq}:${stopSeq}`;
+      try {
+        const res = await fetch(`${GMB_API}/eta/route-stop/${encodeURIComponent(routeId)}/${encodeURIComponent(routeSeq)}/${encodeURIComponent(stopSeq)}`);
+        if (!res.ok) return null;
+        const json = await res.json();
+        const d = json?.data;
+        const genTs = json?.generated_timestamp || '';
+        if (!d) return null;
+
+        if (d.enabled === false) {
+          liveGmbEtaCache[key] = {
+            status: 'disabled',
+            items: [{ etaTs: null, clock: '--:--', remark: d.description_tc || '到站預報暫停' }],
+            generatedTs: genTs,
+            fetchedAt: Date.now()
+          };
+          return liveGmbEtaCache[key];
+        }
+
+        const nowMs = Date.now();
+        const rawEtas = Array.isArray(d.eta) ? d.eta : [];
+        const items = rawEtas
+          .sort((a, b) => (Number(a.eta_seq) || 99) - (Number(b.eta_seq) || 99))
+          .map(it => {
+            const parsedTs = it.timestamp ? Date.parse(it.timestamp) : NaN;
+            const etaTs = !isNaN(parsedTs) ? parsedTs : (typeof it.diff === 'number' ? nowMs + it.diff * 60000 : null);
+            const etaSec = etaTs ? Math.max(0, Math.floor((etaTs - nowMs) / 1000)) : 0;
+            return {
+              etaTs,
+              etaSec,
+              etaMin: Math.floor(etaSec / 60),
+              clock: it.timestamp ? formatIsoToHKTime(it.timestamp, false) : '--:--',
+              remark: it.remarks_tc ? `${it.remarks_tc}` : 'GPS 實時定位',
+              source: 'gmb-live'
+            };
+          })
+          .filter(it => it.etaTs && it.etaTs > nowMs - 60000);
+
+        liveGmbEtaCache[key] = {
+          status: items.length > 0 ? 'live' : 'empty',
+          items: items.length > 0 ? items.slice(0, 3) : [{ etaTs: null, clock: '--:--', remark: '現時暫無小巴班次（可能非服務時段）' }],
+          generatedTs: genTs,
+          fetchedAt: Date.now()
+        };
+        if (genTs) liveGmbViewState.lastSyncTs = genTs;
+        return liveGmbEtaCache[key];
+      } catch {
+        return null;
+      }
+    }
+
+    async function hydrateLiveGmbRoute(region, routeCode, varIdx = 0, dirIdx = 0, forceRefresh = false) {
+      liveGmbViewState.loading = true;
+      liveGmbViewState.error = null;
+      try {
+        const variations = await fetchGmbRouteVariations(region, routeCode);
+        if (!variations || variations.length === 0) {
+          throw new Error(`data.etagmb.gov.hk 找不到 ${GMB_REGION_META[region]?.name || region} ${routeCode} 號專線小巴`);
+        }
+
+        const safeVarIdx = Math.min(varIdx, variations.length - 1);
+        const variation = variations[safeVarIdx];
+        const dirs = variation.directions || [];
+        if (dirs.length === 0) throw new Error('此路線暫無方向資料');
+
+        const safeDirIdx = Math.min(dirIdx, dirs.length - 1);
+        const direction = dirs[safeDirIdx];
+        const routeId = variation.route_id;
+        const routeSeq = direction.route_seq;
+        const stopsKey = `${routeId}:${routeSeq}`;
+
+        // 1. Load official GMB stop list (includes name_tc & name_en directly!)
+        if (!liveGmbStopsCache[stopsKey]) {
+          const rsRes = await fetch(`${GMB_API}/route-stop/${encodeURIComponent(routeId)}/${encodeURIComponent(routeSeq)}`);
+          if (!rsRes.ok) throw new Error(`無法載入小巴站點 (HTTP ${rsRes.status})`);
+          const rsJson = await rsRes.json();
+          const rawStops = (rsJson?.data?.route_stops || []).sort((a, b) => Number(a.stop_seq) - Number(b.stop_seq));
+          liveGmbStopsCache[stopsKey] = {
+            stops: rawStops.map(s => ({
+              stopSeq: Number(s.stop_seq),
+              stopId: s.stop_id,
+              name: s.name_tc || `第 ${s.stop_seq} 站`,
+              en: s.name_en || '',
+              mtr: inferNearbyMtr(s.name_tc || '')
+            })),
+            dataTimestamp: rsJson?.data?.data_timestamp || rsJson?.generated_timestamp || ''
+          };
+        }
+
+        const stops = liveGmbStopsCache[stopsKey].stops;
+
+        // 2. Fetch live ETAs from data.etagmb.gov.hk in polite batches of 5
+        //    Most GMB routes have <= 16 stops so we can light up every stop; for longer routes, fetch expanded + first 12 stops
+        const targets = new Map();
+        const exp = stops.find(s => s.stopSeq === state.expandedGmbStopSeq);
+        if (exp) targets.set(exp.stopSeq, exp);
+        const limit = stops.length <= 16 ? stops.length : 12;
+        stops.slice(0, limit).forEach(s => targets.set(s.stopSeq, s));
+
+        const toFetch = [...targets.values()].filter(s => {
+          if (forceRefresh) return true;
+          const cachedEta = liveGmbEtaCache[`${routeId}:${routeSeq}:${s.stopSeq}`];
+          return !cachedEta || (Date.now() - cachedEta.fetchedAt >= 18000);
+        });
+
+        if (toFetch.length > 0) {
+          await runBatched(toFetch, 5, (s) => fetchLiveGmbStopEta(routeId, routeSeq, s.stopSeq));
+        }
+
+        liveGmbViewState.loading = false;
+        liveGmbViewState.error = null;
+        markApiConnected(true);
+        return { variations, variation, direction, stops };
+      } catch (err) {
+        liveGmbViewState.loading = false;
+        liveGmbViewState.error = err?.message || '無法連線至 data.etagmb.gov.hk';
+        return null;
+      }
+    }
+
+    async function ensureLiveGmbSelection(forceRefresh = false) {
+      const res = await hydrateLiveGmbRoute(
+        state.selectedGmbRegion,
+        state.selectedGmbCode,
+        state.selectedGmbVarIdx,
+        state.selectedGmbDirIdx,
+        forceRefresh
+      );
+      if (state.activeTab === 'gmb') {
+        renderGmbList();
+        renderGmbDetail(true);
+      }
+      return res;
+    }
+
+    async function pollGmbSavedStopsLive() {
+      if (state.gmbSavedStops.length === 0) return;
+      await runBatched(state.gmbSavedStops, 4, (item) =>
+        fetchLiveGmbStopEta(item.routeId, item.routeSeq, item.stopSeq)
+      );
+      if (state.activeTab === 'gmb') renderGmbSavedStops();
+    }
+
+    // Search a GMB route code across HKI, KLN, NT on data.etagmb.gov.hk
+    async function lookupGmbRouteAcrossRegions(rawQuery) {
+      const code = (rawQuery || '').trim().toUpperCase();
+      if (!code) return [];
+      const order = state.gmbRegionFilter !== 'ALL'
+        ? [state.gmbRegionFilter, ...['HKI', 'KLN', 'NT'].filter(r => r !== state.gmbRegionFilter)]
+        : ['HKI', 'KLN', 'NT'];
+
+      const foundRegions = [];
+      await Promise.all(order.map(async (reg) => {
+        try {
+          const vars = await fetchGmbRouteVariations(reg, code);
+          if (vars && vars.length > 0) foundRegions.push(reg);
+        } catch {}
+      }));
+
+      // Preserve preferred region order
+      return order.filter(r => foundRegions.includes(r));
     }
 
     // =========================================================================
@@ -2996,6 +3395,630 @@
     }
 
     // =========================================================================
+    // 7B. RENDERING: TAB 2B — HONG KONG GREEN MINIBUS (GMB / 專線小巴)
+    // =========================================================================
+    function openGmbDetailMobile() {
+      if (window.innerWidth < 1024) {
+        document.getElementById('gmb-list-pane').classList.add('hidden');
+        document.getElementById('gmb-detail-pane').classList.remove('hidden');
+        document.getElementById('gmb-mobile-back').classList.remove('hidden');
+      }
+    }
+
+    function selectGmbRoute(region, code, varIdx = 0, dirIdx = 0, stopSeq = 1) {
+      state.selectedGmbRegion = region.toUpperCase();
+      state.selectedGmbCode = String(code).trim().toUpperCase();
+      state.selectedGmbVarIdx = varIdx;
+      state.selectedGmbDirIdx = dirIdx;
+      state.expandedGmbStopSeq = stopSeq;
+      renderGmbList();
+      renderGmbDetail();
+      openGmbDetailMobile();
+    }
+
+    function renderGmbRegionPills() {
+      const wrap = document.getElementById('gmb-region-pills');
+      if (!wrap) return;
+      const counts = state.gmbAllRoutes.loaded ? {
+        ALL: state.gmbAllRoutes.HKI.length + state.gmbAllRoutes.KLN.length + state.gmbAllRoutes.NT.length,
+        HKI: state.gmbAllRoutes.HKI.length,
+        KLN: state.gmbAllRoutes.KLN.length,
+        NT: state.gmbAllRoutes.NT.length
+      } : null;
+
+      const defs = [
+        { reg: 'ALL', label: '全港小巴' },
+        { reg: 'HKI', label: '港島' },
+        { reg: 'KLN', label: '九龍' },
+        { reg: 'NT',  label: '新界' }
+      ];
+
+      wrap.innerHTML = defs.map(d => {
+        const on = state.gmbRegionFilter === d.reg;
+        const cntText = counts ? ` (${counts[d.reg]})` : '';
+        return `
+          <button type="button" data-reg="${d.reg}"
+            class="gmb-reg-btn px-2.5 py-1 rounded-md text-xs transition-colors ${on ? 'font-semibold text-white' : 'font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--accent)]'}"
+            ${on ? 'style="background:#008751"' : ''}>
+            ${d.label}${cntText}
+          </button>
+        `;
+      }).join('');
+
+      wrap.querySelectorAll('.gmb-reg-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.gmbRegionFilter = btn.dataset.reg;
+          renderGmbRegionPills();
+          renderGmbList();
+        });
+      });
+    }
+
+    function renderGmbSavedStops() {
+      const sec = document.getElementById('gmb-saved-stops-section');
+      const grid = document.getElementById('gmb-saved-stops-grid');
+      const badge = document.getElementById('gmb-saved-count-badge');
+      if (!sec || !grid || !badge) return;
+
+      if (state.gmbSavedStops.length === 0) {
+        sec.classList.add('hidden');
+        badge.classList.add('hidden');
+        return;
+      }
+
+      sec.classList.remove('hidden');
+      badge.classList.remove('hidden');
+      badge.textContent = state.gmbSavedStops.length;
+
+      grid.innerHTML = state.gmbSavedStops.map((item, idx) => {
+        const regMeta = GMB_REGION_META[item.region] || GMB_REGION_META.NT;
+        const liveEta = liveGmbEtaCache[`${item.routeId}:${item.routeSeq}:${item.stopSeq}`];
+        const first = liveEta?.items?.[0];
+        const second = liveEta?.items?.[1];
+
+        let primaryHtml = '<span class="text-xs text-[var(--muted-foreground)]">更新中...</span>';
+        let secondaryHtml = '';
+        if (liveEta) {
+          if (liveEta.status === 'live' && first && first.etaTs) {
+            primaryHtml = `<span data-eta-ts="${first.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(first.etaTs, 'compact')}</span>`;
+            secondaryHtml = (second && second.etaTs)
+              ? `下班 <span data-eta-ts="${second.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(second.etaTs, 'compact')}</span>`
+              : (first.clock || '');
+          } else {
+            primaryHtml = `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(first?.remark || '暫無班次')}</span>`;
+          }
+        }
+
+        return `
+          <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 cursor-pointer hover:border-[var(--primary)] transition-colors gmb-saved-card"
+            data-idx="${idx}">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold text-white tabular-nums shrink-0" style="background:${regMeta.color}">${regMeta.name} ${item.routeCode}</span>
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(item.stopName)}</span>
+                ${liveEta?.status === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0" title="官方實時"></span>' : ''}
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">往 ${escapeHtml(item.destName)}</div>
+            </div>
+            <div class="text-right shrink-0 flex items-center gap-2">
+              <div>
+                <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)]">${primaryHtml}</div>
+                <div class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">${secondaryHtml}</div>
+              </div>
+              <button type="button" data-rm="${idx}" class="rm-gmb-saved-btn p-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" title="移除收藏">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.gmb-saved-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.rm-gmb-saved-btn')) return;
+          const item = state.gmbSavedStops[Number(card.dataset.idx)];
+          if (!item) return;
+          selectGmbRoute(item.region, item.routeCode, item.varIdx || 0, item.dirIdx || 0, item.stopSeq || 1);
+        });
+      });
+
+      grid.querySelectorAll('.rm-gmb-saved-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.gmbSavedStops.splice(Number(btn.dataset.rm), 1);
+          storage.set('hk_transit_gmb_saved_v1', state.gmbSavedStops);
+          renderGmbSavedStops();
+          renderGmbDetail(true);
+        });
+      });
+    }
+
+    async function handleLiveGmbSearch(rawQuery) {
+      const clean = (rawQuery || '').trim().toUpperCase();
+      if (!clean) return;
+      const btn = document.getElementById('btn-gmb-live-lookup');
+      const prevText = btn ? btn.textContent : '查小巴';
+      if (btn) { btn.disabled = true; btn.textContent = '查詢中...'; }
+      try {
+        // If query looks like a route code (e.g. 1, 4C, 101M, 807K), search data.etagmb.gov.hk across regions
+        if (/^[0-9]{1,3}[A-Z]{0,2}$/.test(clean)) {
+          const foundRegs = await lookupGmbRouteAcrossRegions(clean);
+          if (foundRegs.length > 0) {
+            selectGmbRoute(foundRegs[0], clean, 0, 0, 1);
+            return;
+          }
+        }
+        // Otherwise just filter the list (e.g. district/MTR name like 西貢 / 銅鑼灣 / 大學)
+        const matchingFeatured = GMB_FEATURED_ROUTES.find(r =>
+          (state.gmbRegionFilter === 'ALL' || r.region === state.gmbRegionFilter) &&
+          (r.orig.includes(rawQuery.trim()) || r.dest.includes(rawQuery.trim()) ||
+           (r.mtr || []).some(c => MTR_STATIONS[c]?.name.includes(rawQuery.trim())))
+        );
+        if (matchingFeatured) {
+          selectGmbRoute(matchingFeatured.region, matchingFeatured.code, 0, 0, 1);
+          return;
+        }
+        renderGmbList(true);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prevText; }
+      }
+    }
+
+    function renderGmbList(showNotFoundHint = false) {
+      const list = document.getElementById('gmb-route-list');
+      if (!list) return;
+      const q = state.gmbSearchQuery.trim().toLowerCase();
+      const qUpper = state.gmbSearchQuery.trim().toUpperCase();
+
+      // 1. Filter featured / recently queried routes with rich orig <-> dest labels
+      const featuredFiltered = GMB_FEATURED_ROUTES.filter(r => {
+        if (state.gmbRegionFilter !== 'ALL' && r.region !== state.gmbRegionFilter) return false;
+        if (!q) return true;
+        if (r.code.toLowerCase().includes(q)) return true;
+        if (r.orig.toLowerCase().includes(q) || r.dest.toLowerCase().includes(q)) return true;
+        return (r.mtr || []).some(mc => {
+          const st = MTR_STATIONS[mc];
+          return st && (st.name.includes(q) || st.en.toLowerCase().includes(q));
+        });
+      });
+
+      const featuredHtml = featuredFiltered.map(r => {
+        const regMeta = GMB_REGION_META[r.region] || GMB_REGION_META.NT;
+        const active = r.region === state.selectedGmbRegion && r.code.toUpperCase() === state.selectedGmbCode;
+        return `
+          <button type="button" data-reg="${r.region}" data-code="${r.code}"
+            class="gmb-route-item w-full px-3.5 py-3 text-left flex items-center justify-between gap-3 border-b border-[var(--card-border)] transition-colors ${active ? 'bg-[var(--accent)]' : 'hover:bg-[var(--content)]'}">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-16 py-1 px-1.5 rounded-md text-center font-bold text-xs text-white tabular-nums shrink-0" style="background:${regMeta.color}">
+                <div class="text-[10px] opacity-90 font-normal leading-tight">${regMeta.name}小巴</div>
+                <div class="text-sm leading-tight">${r.code}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold text-[var(--foreground)] truncate">
+                  ${escapeHtml(r.orig)} ⇄ ${escapeHtml(r.dest)}
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5 mt-0.5 truncate">
+                  <span>${regMeta.fullName}</span>
+                  <span>・</span>
+                  <span>data.etagmb.gov.hk 實時</span>
+                </div>
+              </div>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)] shrink-0">›</span>
+          </button>
+        `;
+      }).join('');
+
+      // 2. Full Official Route Code Directory from https://data.etagmb.gov.hk/route
+      const regionsToShow = state.gmbRegionFilter === 'ALL' ? ['HKI', 'KLN', 'NT'] : [state.gmbRegionFilter];
+      let directoryHtml = '';
+      let totalDirMatches = 0;
+
+      if (state.gmbAllRoutes.loaded) {
+        const sections = regionsToShow.map(reg => {
+          const codes = (state.gmbAllRoutes[reg] || []).filter(c => !qUpper || c.toUpperCase().includes(qUpper));
+          if (codes.length === 0) return '';
+          totalDirMatches += codes.length;
+          const regMeta = GMB_REGION_META[reg];
+          return `
+            <div class="space-y-2">
+              <div class="text-xs font-bold text-[var(--muted-foreground)] flex items-center justify-between">
+                <span>${regMeta.fullName}全部官方路線（共 ${codes.length} 條）</span>
+                <span>點擊即查</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${codes.map(c => {
+                  const isSel = reg === state.selectedGmbRegion && c.toUpperCase() === state.selectedGmbCode;
+                  return `<button type="button" data-reg="${reg}" data-code="${c}"
+                    class="gmb-route-chip px-2.5 py-1 rounded-md text-xs font-bold font-mono tabular-nums border transition-colors ${isSel ? 'text-white border-transparent' : 'bg-[var(--content)] border-[var(--border)] text-[var(--foreground)] hover:border-[#008751]'}"
+                    ${isSel ? `style="background:${regMeta.color}"` : ''}>
+                    ${c}
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+          `;
+        }).filter(Boolean).join('');
+
+        if (sections) {
+          directoryHtml = `
+            <div class="p-3.5 space-y-4 bg-[var(--card)]">
+              <div class="text-xs font-semibold text-[var(--foreground)] border-b border-[var(--card-border)] pb-2">
+                運輸署全港專線小巴路線總覽（data.etagmb.gov.hk）
+              </div>
+              ${sections}
+            </div>
+          `;
+        }
+      } else {
+        directoryHtml = `
+          <div class="p-4 text-center text-xs text-[var(--muted-foreground)]">
+            正在載入全港 350+ 條官方專線小巴路線清單...
+          </div>
+        `;
+      }
+
+      let emptyHint = '';
+      if (featuredFiltered.length === 0 && totalDirMatches === 0) {
+        const looksLikeCode = /^[0-9]{1,3}[A-Z]{0,2}$/.test(qUpper);
+        emptyHint = `
+          <div class="p-6 text-center space-y-3">
+            <div class="text-sm text-[var(--muted-foreground)]">${showNotFoundHint ? `官方資料庫找不到「${escapeHtml(state.gmbSearchQuery)}」專線小巴` : `找不到符合「${escapeHtml(state.gmbSearchQuery)}」的小巴路線`}</div>
+            ${looksLikeCode ? `
+              <button id="btn-gmb-direct-query" type="button"
+                class="px-3.5 py-2 rounded-lg text-white text-xs font-semibold hover:opacity-90"
+                style="background:#008751">
+                向 data.etagmb.gov.hk 直接查詢「${escapeHtml(qUpper)}」號小巴 →
+              </button>
+            ` : '<div class="text-xs text-[var(--muted-foreground)]">請輸入小巴路線號碼（如 1、4C、27M、44、101M、807K）或切換地區篩選</div>'}
+          </div>
+        `;
+      }
+
+      list.innerHTML = featuredHtml + emptyHint + directoryHtml;
+
+      list.querySelectorAll('.gmb-route-item, .gmb-route-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          selectGmbRoute(btn.dataset.reg, btn.dataset.code, 0, 0, 1);
+        });
+      });
+
+      const directBtn = document.getElementById('btn-gmb-direct-query');
+      if (directBtn) {
+        directBtn.addEventListener('click', () => handleLiveGmbSearch(qUpper));
+      }
+    }
+
+    function renderGmbDetail(fromLiveFetch = false) {
+      const container = document.getElementById('gmb-detail-content');
+      if (!container) return;
+      const prevScrollEl = document.getElementById('gmb-stops-scroll');
+      const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+
+      const reg = state.selectedGmbRegion;
+      const code = state.selectedGmbCode;
+      const regMeta = GMB_REGION_META[reg] || GMB_REGION_META.NT;
+      const varEntry = liveGmbVarCache[`${reg}:${code}`];
+
+      if (!fromLiveFetch && (!varEntry || !liveGmbViewState.loading)) {
+        // Trigger live hydration if not yet loaded or stale
+        const v0 = varEntry?.variations?.[Math.min(state.selectedGmbVarIdx, (varEntry?.variations?.length || 1) - 1)];
+        const d0 = v0?.directions?.[Math.min(state.selectedGmbDirIdx, (v0?.directions?.length || 1) - 1)];
+        const stopsLoaded = v0 && d0 && liveGmbStopsCache[`${v0.route_id}:${d0.route_seq}`];
+        if (!stopsLoaded) {
+          ensureLiveGmbSelection(false);
+        }
+      }
+
+      const variations = varEntry?.variations || [];
+      const safeVarIdx = Math.min(state.selectedGmbVarIdx, Math.max(0, variations.length - 1));
+      const variation = variations[safeVarIdx] || null;
+      const directions = variation?.directions || [];
+      const safeDirIdx = Math.min(state.selectedGmbDirIdx, Math.max(0, directions.length - 1));
+      const direction = directions[safeDirIdx] || null;
+
+      const featuredFallback = GMB_FEATURED_ROUTES.find(x => x.region === reg && x.code.toUpperCase() === code);
+      const origName = direction?.orig_tc || featuredFallback?.orig || '載入中...';
+      const destName = direction?.dest_tc || featuredFallback?.dest || '載入中...';
+      const hasReverse = directions.length > 1;
+      const otherDir = hasReverse ? directions[(safeDirIdx + 1) % directions.length] : null;
+
+      const routeId = variation?.route_id;
+      const routeSeq = direction?.route_seq;
+      const stopsEntry = (routeId && routeSeq) ? liveGmbStopsCache[`${routeId}:${routeSeq}`] : null;
+      const stops = stopsEntry?.stops || [];
+      const hwSummary = summarizeGmbHeadways(direction?.headways);
+      const dataTsClock = liveGmbViewState.lastSyncTs ? formatIsoToHKTime(liveGmbViewState.lastSyncTs, true) : '';
+      const nextPollIn = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
+
+      // Variation selector pills (e.g. 正常班次 vs 特別班次/短程)
+      const variationsHtml = variations.length > 1 ? `
+        <div class="space-y-1.5">
+          <div class="text-xs font-medium text-[var(--muted-foreground)]">路線班次分支（共 ${variations.length} 種）：</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${variations.map((v, vi) => {
+              const on = vi === safeVarIdx;
+              const desc = v.description_tc || `分支 ${vi + 1}`;
+              return `<button type="button" data-varidx="${vi}"
+                class="gmb-var-btn px-2.5 py-1 rounded-md text-xs transition-colors border ${on ? 'font-semibold text-white border-transparent' : 'font-medium bg-[var(--card)] border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--accent)]'}"
+                ${on ? `style="background:${regMeta.color}"` : ''}>
+                ${escapeHtml(desc)}
+              </button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      let stopsBodyHtml = '';
+      if (liveGmbViewState.loading && stops.length === 0) {
+        stopsBodyHtml = `
+          <div class="p-8 text-center space-y-2">
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在向運輸署 data.etagmb.gov.hk 載入「${regMeta.name} ${escapeHtml(code)}」官方小巴站及實時到站...</div>
+            <div class="text-xs text-[var(--muted-foreground)]">100% 官方 GPS 實時數據，絕無模擬假時間</div>
+          </div>
+        `;
+      } else if (liveGmbViewState.error && stops.length === 0) {
+        stopsBodyHtml = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(liveGmbViewState.error)}</div>
+            <button id="btn-retry-gmb-api" type="button" class="px-3.5 py-2 rounded-lg text-white text-xs font-semibold" style="background:#008751">
+              ↻ 重新連線 data.etagmb.gov.hk
+            </button>
+          </div>
+        `;
+      } else {
+        stopsBodyHtml = stops.map((stop) => {
+          const isExpanded = stop.stopSeq === state.expandedGmbStopSeq;
+          const etaKey = `${routeId}:${routeSeq}:${stop.stopSeq}`;
+          const etaRes = liveGmbEtaCache[etaKey] || null;
+          const firstItem = etaRes?.items?.[0];
+          const isSaved = state.gmbSavedStops.some(s =>
+            s.routeId === routeId && s.routeSeq === routeSeq && s.stopSeq === stop.stopSeq
+          );
+
+          const mtrChips = (stop.mtr || []).map(mc => {
+            const st = MTR_STATIONS[mc];
+            const firstLine = MTR_LINES[STATION_LINES[mc][0]];
+            return `<button type="button" data-mtr="${mc}" class="gmb-mtr-chip px-1.5 py-0.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)] inline-flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full inline-block" style="background:${firstLine.color}"></span>${st.name}站
+            </button>`;
+          }).join('');
+
+          let badgeHtml = '';
+          if (etaRes && etaRes.status === 'live' && firstItem && firstItem.etaTs) {
+            const urgent = firstItem.etaMin <= 2;
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs font-mono font-bold tabular-nums ${urgent ? 'text-white' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}"
+              ${urgent ? `style="background:${regMeta.color}"` : ''}
+              data-eta-ts="${firstItem.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(firstItem.etaTs, 'compact')}</div>`;
+          } else if (!etaRes) {
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">點擊查到站</div>`;
+          } else {
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">暫無班次</div>`;
+          }
+
+          let expandedHtml = '';
+          if (isExpanded) {
+            if (etaRes && etaRes.status === 'live' && etaRes.items.length > 0) {
+              expandedHtml = `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  ${etaRes.items.map((e, ei) => `
+                    <div class="p-2.5 rounded-lg bg-[var(--card)] border ${ei === 0 ? 'border-[#008751]' : 'border-[var(--border)]'} flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                      <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0"></span>
+                        <span>第 ${ei + 1} 班・${escapeHtml(e.remark)}</span>
+                      </div>
+                      <div class="flex items-baseline gap-2">
+                        <span class="text-base sm:text-lg font-bold font-mono tabular-nums ${ei === 0 ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}"
+                          data-eta-ts="${e.etaTs}" data-eta-fmt="full">
+                          ${formatEtaCountdown(e.etaTs, 'full')}
+                        </span>
+                        <span class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">${e.clock}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `;
+            } else if (!etaRes) {
+              expandedHtml = `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">正在向 data.etagmb.gov.hk 讀取此站最新小巴班次...</div>`;
+            } else {
+              expandedHtml = `
+                <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+                  官方回報：${escapeHtml(firstItem?.remark || '現時暫無小巴班次')}
+                </div>
+              `;
+            }
+          }
+
+          return `
+            <div class="bus-timeline-item relative pl-8 pb-3">
+              <div class="timeline-line" style="background:${regMeta.color};opacity:0.35"></div>
+              <div class="absolute left-[4px] top-3 w-4 h-4 rounded-full border-2 bg-[var(--card)]" style="border-color:${regMeta.color}"></div>
+
+              <div class="rounded-lg border ${isExpanded ? 'border-[#008751] bg-[var(--content)]' : 'border-[var(--card-border)] hover:bg-[var(--content)]'} transition-colors overflow-hidden">
+                <button type="button" data-stopseq="${stop.stopSeq}" class="gmb-stop-row w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-mono text-[var(--muted-foreground)] tabular-nums">${stop.stopSeq}.</span>
+                      <span class="text-sm font-semibold text-[var(--foreground)] truncate">${escapeHtml(stop.name)}</span>
+                    </div>
+                    <div class="text-xs text-[var(--muted-foreground)] truncate ml-5">${escapeHtml(stop.en)}</div>
+                  </div>
+                  <div class="text-right shrink-0 flex items-center gap-2">
+                    ${badgeHtml}
+                    <span class="text-xs text-[var(--muted-foreground)]">${isExpanded ? '▴' : '▾'}</span>
+                  </div>
+                </button>
+
+                ${isExpanded ? `
+                  <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-3">
+                    ${expandedHtml}
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : `<span class="text-xs text-[var(--muted-foreground)]">小巴站編號：${stop.stopId}</span>`}
+                      </div>
+                      <button type="button" data-save-seq="${stop.stopSeq}"
+                        class="btn-gmb-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
+                        ${isSaved ? '★ 已收藏小巴站' : '☆ 收藏小巴站'}
+                      </button>
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      container.innerHTML = `
+        <div class="p-4 border-b border-[var(--card-border)] space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="px-3 py-1.5 rounded-lg font-bold text-white tabular-nums shrink-0 text-center" style="background:${regMeta.color}">
+                <div class="text-[10px] font-normal opacity-90 leading-tight">${regMeta.name}綠Van</div>
+                <div class="text-lg leading-tight">${escapeHtml(code)}</div>
+              </div>
+              <div class="min-w-0">
+                <div class="text-base font-bold text-[var(--foreground)] truncate">往 ${escapeHtml(destName)}</div>
+                <div class="text-xs text-[var(--muted-foreground)] truncate">
+                  由 ${escapeHtml(origName)} 開出・${regMeta.fullName}${variation?.description_tc ? `（${escapeHtml(variation.description_tc)}）` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              ${hasReverse ? `
+                <button id="btn-gmb-dir" type="button"
+                  class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)]">
+                  ⇄ 轉方向（往 ${escapeHtml(otherDir?.dest_tc || origName)}）
+                </button>
+              ` : '<span class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]">循環線／單向</span>'}
+              <button id="btn-gmb-refresh" type="button"
+                class="px-2.5 py-1.5 rounded-md text-white text-xs font-semibold hover:opacity-90"
+                style="background:${regMeta.color}">
+                ↻ 立即更新
+              </button>
+            </div>
+          </div>
+
+          ${variationsHtml}
+
+          <!-- Official GMB Live Sync Banner -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${stops.length > 0 ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full shrink-0 ${stops.length > 0 ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
+              <span class="font-semibold text-[var(--foreground)] truncate">
+                ${liveGmbViewState.loading && stops.length === 0 ? '正在連線 data.etagmb.gov.hk...' : 'data.etagmb.gov.hk（運輸署專線小巴官方實時）'}
+              </span>
+              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${dataTsClock}</span>` : ''}
+            </div>
+            <span data-poll-countdown="1" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] px-3 py-2 rounded-lg border border-[var(--card-border)]">
+            <span>服務時間：<strong class="text-[var(--foreground)] tabular-nums">${escapeHtml(hwSummary.hours)}</strong></span>
+            <span>官方班次：<strong class="text-[var(--foreground)]">${escapeHtml(hwSummary.freq)}</strong></span>
+            <span>共 <strong class="text-[var(--foreground)] tabular-nums">${stops.length}</strong> 個小巴站</span>
+            ${direction?.remarks_tc ? `<span class="text-[var(--warning)] font-medium">備註：${escapeHtml(direction.remarks_tc)}</span>` : ''}
+          </div>
+        </div>
+
+        <div id="gmb-stops-scroll" class="p-4 max-h-[560px] overflow-y-auto">
+          ${stopsBodyHtml}
+        </div>
+      `;
+
+      const newScrollEl = document.getElementById('gmb-stops-scroll');
+      if (newScrollEl && savedScrollTop > 0) {
+        newScrollEl.scrollTop = savedScrollTop;
+      }
+
+      const retryBtn = document.getElementById('btn-retry-gmb-api');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => ensureLiveGmbSelection(true));
+      }
+
+      const dirBtn = document.getElementById('btn-gmb-dir');
+      if (dirBtn) {
+        dirBtn.addEventListener('click', () => {
+          state.selectedGmbDirIdx = (safeDirIdx + 1) % directions.length;
+          state.expandedGmbStopSeq = 1;
+          ensureLiveGmbSelection(true);
+        });
+      }
+
+      container.querySelectorAll('.gmb-var-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedGmbVarIdx = Number(btn.dataset.varidx);
+          state.selectedGmbDirIdx = 0;
+          state.expandedGmbStopSeq = 1;
+          ensureLiveGmbSelection(true);
+        });
+      });
+
+      document.getElementById('btn-gmb-refresh').addEventListener('click', async () => {
+        const btn = document.getElementById('btn-gmb-refresh');
+        if (btn) btn.textContent = '同步中...';
+        state.lastRefreshSec = 0;
+        await ensureLiveGmbSelection(true);
+        await pollGmbSavedStopsLive();
+      });
+
+      container.querySelectorAll('.gmb-stop-row').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const seq = Number(btn.dataset.stopseq);
+          state.expandedGmbStopSeq = state.expandedGmbStopSeq === seq ? null : seq;
+          renderGmbDetail(true);
+          if (state.expandedGmbStopSeq && routeId && routeSeq) {
+            await fetchLiveGmbStopEta(routeId, routeSeq, seq);
+            if (state.activeTab === 'gmb' && state.selectedGmbRegion === reg && state.selectedGmbCode === code) {
+              renderGmbDetail(true);
+            }
+          }
+        });
+      });
+
+      container.querySelectorAll('.gmb-mtr-chip').forEach(chip => {
+        chip.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const mtrCode = chip.dataset.mtr;
+          if (!MTR_STATIONS[mtrCode]) return;
+          state.selectedMtrStation = mtrCode;
+          state.selectedMtrLine = STATION_LINES[mtrCode][0];
+          switchTab('mtr');
+        });
+      });
+
+      container.querySelectorAll('.btn-gmb-save').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const seq = Number(btn.dataset.saveSeq);
+          const stopObj = stops.find(s => s.stopSeq === seq);
+          if (!stopObj || !routeId || !routeSeq) return;
+          const existIdx = state.gmbSavedStops.findIndex(s =>
+            s.routeId === routeId && s.routeSeq === routeSeq && s.stopSeq === seq
+          );
+          if (existIdx >= 0) {
+            state.gmbSavedStops.splice(existIdx, 1);
+          } else {
+            state.gmbSavedStops.unshift({
+              region: reg,
+              routeCode: code,
+              routeId,
+              routeSeq,
+              varIdx: safeVarIdx,
+              dirIdx: safeDirIdx,
+              stopSeq: seq,
+              stopId: stopObj.stopId,
+              stopName: stopObj.name,
+              destName
+            });
+          }
+          storage.set('hk_transit_gmb_saved_v1', state.gmbSavedStops);
+          renderGmbSavedStops();
+          renderGmbDetail(true);
+          pollGmbSavedStopsLive();
+        });
+      });
+    }
+
+    // =========================================================================
     // 8. RENDERING: TAB 3 — MTR INTERACTIVE SCHEMATIC MAP & LINE EXPLORER
     // =========================================================================
     function renderMtrLinePills() {
@@ -3285,6 +4308,28 @@
               </div>
             ` : '<div class="text-xs text-[var(--muted-foreground)]">此站暫無內置接駁巴士路線資料，可切換至「巴士實時到站」搜尋。</div>'}
           </div>
+
+          <!-- Nearby Green Minibus Connections -->
+          <div class="pt-3 border-t border-[var(--card-border)] space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[var(--foreground)]">車站附近專線小巴（綠Van）</span>
+              <button id="btn-mtr-search-gmb" type="button" class="text-xs font-semibold text-[var(--link)] hover:underline">
+                搜尋「${st.name}」小巴 →
+              </button>
+            </div>
+            ${(() => {
+              const nearbyGmbs = GMB_FEATURED_ROUTES.filter(g => (g.mtr || []).includes(code));
+              if (nearbyGmbs.length === 0) {
+                return `<div class="text-xs text-[var(--muted-foreground)]">可按右上角前往「香港小巴路線」查詢全港 350+ 條官方專線小巴實時班次。</div>`;
+              }
+              return `<div class="flex flex-wrap gap-1.5">` + nearbyGmbs.map(g => {
+                const rm = GMB_REGION_META[g.region] || GMB_REGION_META.NT;
+                return `<button type="button" data-reg="${g.region}" data-code="${g.code}" class="mtr-gmb-jump px-2.5 py-1 rounded-md text-xs font-bold text-white tabular-nums hover:opacity-90" style="background:${rm.color}">
+                  ${rm.name} ${g.code} <span class="font-normal opacity-90">往${escapeHtml(g.dest)}</span>
+                </button>`;
+              }).join('') + `</div>`;
+            })()}
+          </div>
         </div>
       `;
 
@@ -3316,6 +4361,23 @@
           openBusDetailMobile();
         });
       });
+
+      el.querySelectorAll('.mtr-gmb-jump').forEach(btn => {
+        btn.addEventListener('click', () => {
+          switchTab('gmb');
+          selectGmbRoute(btn.dataset.reg, btn.dataset.code, 0, 0, 1);
+        });
+      });
+
+      document.getElementById('btn-mtr-search-gmb').addEventListener('click', () => {
+        state.gmbRegionFilter = 'ALL';
+        state.gmbSearchQuery = st.name;
+        const gIn = document.getElementById('gmb-search');
+        const gClr = document.getElementById('gmb-search-clear');
+        if (gIn) gIn.value = st.name;
+        if (gClr) gClr.classList.remove('hidden');
+        switchTab('gmb');
+      });
     }
 
     // =========================================================================
@@ -3323,9 +4385,10 @@
     // =========================================================================
     function switchTab(tab) {
       state.activeTab = tab;
-      ['planner', 'bus', 'mtr'].forEach(t => {
+      ['planner', 'bus', 'gmb', 'mtr'].forEach(t => {
         const panel = document.getElementById(`panel-${t}`);
         const btn = document.getElementById(`tab-${t}`);
+        if (!panel || !btn) return;
         const active = t === tab;
         panel.classList.toggle('hidden', !active);
         btn.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -3343,6 +4406,13 @@
         renderBusList();
         renderBusDetail();
         pollSavedStopsLive();
+      } else if (tab === 'gmb') {
+        if (!state.gmbAllRoutes.loaded) fetchGmbAllRoutes();
+        renderGmbSavedStops();
+        renderGmbRegionPills();
+        renderGmbList();
+        renderGmbDetail();
+        pollGmbSavedStopsLive();
       } else if (tab === 'mtr') {
         renderMtrLinePills();
         renderMtrMap();
@@ -3373,11 +4443,12 @@
         }
       });
 
+      const remain = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
       const pollLabel = document.getElementById('bus-poll-countdown');
-      if (pollLabel) {
-        const remain = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
-        pollLabel.textContent = `${remain} 秒後自動同步`;
-      }
+      if (pollLabel) pollLabel.textContent = `${remain} 秒後自動同步`;
+      document.querySelectorAll('[data-poll-countdown]').forEach(el => {
+        el.textContent = `${remain} 秒後自動同步`;
+      });
       return anyExpired;
     }
 
@@ -3388,12 +4459,14 @@
           await ensureLiveBusRoute(bus, state.busDirection, true);
         }
         await pollSavedStopsLive();
+      } else if (state.activeTab === 'gmb') {
+        await ensureLiveGmbSelection(true);
+        await pollGmbSavedStopsLive();
       } else if (state.activeTab === 'mtr') {
         const linesHere = STATION_LINES[state.selectedMtrStation] || [];
         await Promise.all(linesHere.map(lc => fetchLiveMtrSchedule(lc, state.selectedMtrStation)));
         renderMtrStationDetail(true);
       } else if (state.activeTab === 'planner') {
-        // Refresh live ETAs for any direct bus routes matched in the current plan
         const busMatches = findDirectBusRoutes(state.originCode, state.destCode, true);
         await Promise.all(busMatches.map(m => ensureLiveBusRoute(m.bus, m.dir, true)));
         renderPlannerResults(true);
@@ -3408,7 +4481,7 @@
       // 1-second surgical countdown update
       const anyExpired = tickLiveCountdowns();
 
-      // Auto-sync official live APIs every 20 seconds (or immediately when a bus departs)
+      // Auto-sync official live APIs every 20 seconds (or immediately when a vehicle departs)
       if (state.lastRefreshSec >= POLL_INTERVAL_SEC || (anyExpired && state.lastRefreshSec >= 6)) {
         state.lastRefreshSec = 0;
         pollActiveLiveData();
@@ -3523,6 +4596,34 @@
         document.getElementById('bus-mobile-back').classList.add('hidden');
       });
 
+      // Green Minibus (GMB) search & mobile back listeners
+      const gmbSearch = document.getElementById('gmb-search');
+      const gmbClear = document.getElementById('gmb-search-clear');
+      const gmbLookupBtn = document.getElementById('btn-gmb-live-lookup');
+      gmbSearch.addEventListener('input', () => {
+        state.gmbSearchQuery = gmbSearch.value;
+        gmbClear.classList.toggle('hidden', !state.gmbSearchQuery);
+        renderGmbList();
+      });
+      gmbSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleLiveGmbSearch(gmbSearch.value);
+        }
+      });
+      gmbLookupBtn.addEventListener('click', () => handleLiveGmbSearch(gmbSearch.value));
+      gmbClear.addEventListener('click', () => {
+        gmbSearch.value = '';
+        state.gmbSearchQuery = '';
+        gmbClear.classList.add('hidden');
+        renderGmbList();
+      });
+
+      document.getElementById('btn-gmb-back').addEventListener('click', () => {
+        document.getElementById('gmb-list-pane').classList.remove('hidden');
+        document.getElementById('gmb-mobile-back').classList.add('hidden');
+      });
+
       // MTR View toggles & reset
       document.getElementById('btn-mtr-view-map').addEventListener('click', () => {
         document.getElementById('mtr-map-card').classList.remove('hidden');
@@ -3565,6 +4666,8 @@
       // Initial render
       updateClockAndTick();
       renderSavedStops();
+      renderGmbSavedStops();
+      renderGmbRegionPills();
       renderPlannerResults();
       tryConnectLiveAPI();
       setInterval(updateClockAndTick, 1000);
