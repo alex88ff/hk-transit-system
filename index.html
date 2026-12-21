@@ -279,11 +279,18 @@
         <!-- Bus Route List Sidebar -->
         <div id="bus-list-pane" class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
           <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
-            <div class="relative">
-              <input id="bus-search" type="text" placeholder="搜尋路線號碼或地區（如 1A、101、968、尖沙咀、機場）"
-                class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-              <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1 min-w-0">
+                <input id="bus-search" type="text" placeholder="輸入任何九巴／城巴路線（如 1A、2A、40X、968）"
+                  class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
+              </div>
+              <button id="btn-bus-live-lookup" type="button"
+                class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0 whitespace-nowrap"
+                title="直接向 data.etabus.gov.hk 查詢此巴士路線實時到站">
+                查實時
+              </button>
             </div>
 
             <!-- Operator Filter Pills -->
@@ -1074,18 +1081,17 @@
       destCode: 'CAB',
       planPref: 'fastest', // fastest | fewest | cheapest
       selectedBusId: 'KMB-1A',
-      busDirection: 0, // 0 = outbound (orig->dest), 1 = inbound (dest->orig)
-      expandedBusStopId: '1A-8',
+      busDirection: 0, // 0 = outbound ('O'), 1 = inbound ('I')
+      expandedBusStopId: null,
       busOpFilter: 'ALL',
       busSearchQuery: '',
       selectedMtrLine: 'TWL',
       selectedMtrStation: 'ADM',
       mtrViewMode: 'map', // map | list
-      highlightedRouteStations: null, // Set of station codes when previewing a route on map
+      highlightedRouteStations: null,
       highlightedRouteEdges: null,
-      savedStops: [], // { busId, dir, stopIdx, stopName, route, destName }
-      liveApiMode: false, // false = real-time schedule sim, true = attempted data.gov.hk live fetch
-      liveApiCache: {}, // key -> { ts, etas }
+      savedStops: [], // { busId, operator, route, dir, stopId, seq, stopName, destName }
+      liveApiMode: true, // Always connect directly to data.etabus.gov.hk / rt.data.gov.hk
       lastRefreshSec: 0
     };
 
@@ -1101,17 +1107,21 @@
       }
     };
 
-    state.savedStops = storage.get('hk_transit_saved_stops', [
-      { busId: 'KMB-1A', dir: 0, stopIdx: 7, stopName: '旺角奶路臣街', route: '1A', destName: '尖沙咀碼頭' },
-      { busId: 'XHT-112', dir: 0, stopIdx: 3, stopName: '旺角山東街', route: '112', destName: '北角(百福道)' }
-    ]);
+    // Only keep saved stops that have genuine official stopIds (v2 key clears legacy unlinked presets)
+    state.savedStops = storage.get('hk_transit_saved_stops_v2', []);
 
     // =========================================================================
-    // 4. TIME & REAL-TIME ETA ENGINE (SIMULATION + OPTIONAL LIVE DATA.GOV.HK)
+    // 4. TIME & 100% REAL OFFICIAL HK GOV OPEN DATA ENGINE
+    //    - KMB / LWB: https://data.etabus.gov.hk/v1/transport/kmb/...
+    //    - Citybus:   https://rt.data.gov.hk/v2/transport/citybus/...
+    //    - MTR:       https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php
     // =========================================================================
+    const KMB_API = 'https://data.etabus.gov.hk/v1/transport/kmb';
+    const CTB_API = 'https://rt.data.gov.hk/v2/transport/citybus';
+    const POLL_INTERVAL_SEC = 20;
+
     function getHKNow() {
       const now = new Date();
-      // Compute Hong Kong UTC+8 wall clock cleanly
       const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
       return new Date(utcMs + 8 * 3600000);
     }
@@ -1124,6 +1134,18 @@
       return `${hh}:${mm}:${ss}`;
     }
 
+    function formatIsoToHKTime(isoStr, withSec = true) {
+      if (!isoStr || typeof isoStr !== 'string') return '';
+      // Official data.etabus.gov.hk timestamps are already in +08:00 (e.g. 2026-12-21T17:04:12+08:00)
+      if (isoStr.length >= 19 && isoStr[10] === 'T') {
+        return withSec ? isoStr.slice(11, 19) : isoStr.slice(11, 16);
+      }
+      const ms = Date.parse(isoStr);
+      if (isNaN(ms)) return '';
+      const hkDate = new Date(ms + (new Date().getTimezoneOffset() + 480) * 60000);
+      return formatClock(hkDate, withSec);
+    }
+
     function hashString(str) {
       let h = 2166136261;
       for (let i = 0; i < str.length; i++) {
@@ -1133,23 +1155,26 @@
       return Math.abs(h);
     }
 
-    // =========================================================================
-    // 4B. LIVE REAL-TIME ETA CACHE & OFFICIAL HK GOV OPEN DATA ENGINE
-    //     - KMB / LWB: https://data.etabus.gov.hk/v1/transport/kmb/...
-    //     - Citybus:   https://rt.data.gov.hk/v2/transport/citybus/...
-    //     - MTR:       https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php
-    // =========================================================================
-    const POLL_INTERVAL_SEC = 20;
-    const liveMtrCache = {};      // "LINE-STA" -> { ts, dirs }
-    const liveKmbStopCache = {};  // stopId -> { name, en }
-    const liveCtbStopCache = {};  // stopId -> { name, en }
-    const liveBusRouteCache = {}; // "${bus.id}:${dir}" -> { stops, etaBySeq, etaByStopId, fetchedAt, isLive, loading, sourceLabel }
-    const liveSavedEtaCache = {}; // "${busId}:${dir}:${stopKey}" -> { etas, fetchedAt }
+    const liveMtrCache = {};         // "LINE-STA" -> { ts, dirs }
+    const liveKmbMetaCache = {};     // route -> { outbound: {...}|null, inbound: {...}|null }
+    const liveCtbMetaCache = {};     // route -> { orig_tc, dest_tc, orig_en, dest_en }
+    const liveKmbStopCache = storage.get('hk_kmb_stop_names_v1', {});
+    const liveCtbStopCache = storage.get('hk_ctb_stop_names_v1', {});
+    const liveBusRouteCache = {};    // "${bus.id}:${dir}" -> { stops, etaBySeq, etaByStopId, origTc, destTc, hasReverse, fetchedAt, dataTimestamp, isLive, loading, error, sourceLabel }
+    const liveSavedEtaCache = {};    // "${busId}:${dir}:${stopId}" -> { status, items, dataTimestamp, fetchedAt }
+
+    function persistStopCacheSoon(key, obj) {
+      // Keep localStorage tidy (cap at ~1500 entries)
+      try {
+        const keys = Object.keys(obj);
+        if (keys.length <= 1500) storage.set(key, obj);
+      } catch {}
+    }
 
     function formatEtaCountdown(etaTs, fmt = 'compact') {
       if (!etaTs || isNaN(etaTs)) return '暫無班次';
       const diffSec = Math.floor((etaTs - Date.now()) / 1000);
-      if (diffSec <= 20) return '即將到達';
+      if (diffSec <= 25) return '即將到達';
       const min = Math.floor(diffSec / 60);
       const sec = diffSec % 60;
       const ss = String(sec).padStart(2, '0');
@@ -1171,80 +1196,89 @@
       return dir === 0 ? bus.stops : [...bus.stops].reverse();
     }
 
-    // Returns array of { etaTs, etaMin, etaSec, clock, remark, source }
-    function computeBusETAs(bus, dir, stopIdx, stopObj = null) {
+    function getActiveBusEndpoints(bus, dir) {
       const cacheKey = `${bus.id}:${dir}`;
       const cached = liveBusRouteCache[cacheKey];
-      const ordered = getActiveBusStops(bus, dir);
-      const st = stopObj || ordered[stopIdx];
+      if (cached && cached.origTc && cached.destTc) {
+        return {
+          orig: cached.origTc,
+          dest: cached.destTc,
+          hasReverse: cached.hasReverse !== false
+        };
+      }
+      return {
+        orig: dir === 0 ? bus.orig : bus.dest,
+        dest: dir === 0 ? bus.dest : bus.orig,
+        hasReverse: true
+      };
+    }
 
-      // 1. Prefer live official API ETAs (KMB or Citybus)
-      if (cached && cached.isLive && st) {
-        let liveList = null;
-        if (st.stopId && cached.etaByStopId && cached.etaByStopId[st.stopId]) {
-          liveList = cached.etaByStopId[st.stopId];
-        } else if (st.seq != null && cached.etaBySeq && cached.etaBySeq[st.seq]) {
-          liveList = cached.etaBySeq[st.seq];
+    // Strict real-data bus ETA lookup: NEVER fabricates fake arrival minutes!
+    // Returns { status: 'live'|'empty'|'loading'|'error', items: [...], sourceLabel, dataTimestamp, errorMsg }
+    function getLiveBusStopETAs(bus, dir, stopObj) {
+      const cacheKey = `${bus.id}:${dir}`;
+      const cached = liveBusRouteCache[cacheKey];
+      if (!cached) {
+        return { status: 'loading', items: [], sourceLabel: 'data.etabus.gov.hk', dataTimestamp: '' };
+      }
+
+      // Check per-stop authoritative ETA first (from /eta/{stop_id}/{route}/1 or Citybus /eta/CTB/{stop_id}/{route})
+      let rawList = null;
+      if (stopObj && stopObj.stopId && cached.etaByStopId && cached.etaByStopId[stopObj.stopId]) {
+        rawList = cached.etaByStopId[stopObj.stopId];
+      } else if (stopObj && stopObj.seq != null && cached.etaBySeq && cached.etaBySeq[stopObj.seq]) {
+        rawList = cached.etaBySeq[stopObj.seq];
+      }
+
+      if (rawList && rawList.length > 0) {
+        const nowMs = Date.now();
+        // Keep valid upcoming ETAs (allow up to 60s past for arriving buses) PLUS remark-only rows when eta is null
+        const validTimed = rawList.filter(it => it.etaTs && it.etaTs > nowMs - 60000);
+        const remarkOnly = rawList.filter(it => !it.etaTs && it.remark);
+
+        if (validTimed.length > 0) {
+          const items = validTimed.slice(0, 3).map(it => {
+            const etaSec = Math.max(0, Math.floor((it.etaTs - nowMs) / 1000));
+            return {
+              etaTs: it.etaTs,
+              etaSec,
+              etaMin: Math.floor(etaSec / 60),
+              clock: it.clock,
+              remark: it.remark || '實時班次',
+              source: it.source || 'kmb-live',
+              dataTimestamp: it.dataTimestamp || cached.dataTimestamp || ''
+            };
+          });
+          return {
+            status: 'live',
+            items,
+            sourceLabel: cached.sourceLabel,
+            dataTimestamp: items[0].dataTimestamp || cached.dataTimestamp || ''
+          };
         }
-        if (liveList && liveList.length > 0) {
-          const nowMs = Date.now();
-          const upcoming = liveList
-            .filter(item => item.etaTs && item.etaTs > nowMs - 45000)
-            .slice(0, 3)
-            .map(item => {
-              const etaSec = Math.max(0, Math.floor((item.etaTs - nowMs) / 1000));
-              return {
-                etaTs: item.etaTs,
-                etaSec,
-                etaMin: Math.floor(etaSec / 60),
-                clock: item.clock,
-                remark: item.remark || cached.sourceLabel || '官方實時',
-                source: 'live'
-              };
-            });
-          if (upcoming.length > 0) return upcoming;
+
+        if (remarkOnly.length > 0) {
+          return {
+            status: 'empty',
+            items: remarkOnly.slice(0, 3),
+            sourceLabel: cached.sourceLabel,
+            dataTimestamp: remarkOnly[0].dataTimestamp || cached.dataTimestamp || ''
+          };
         }
       }
 
-      // Legacy liveEtaMap support for dynamically loaded routes
-      if (bus.liveEtaMap && st) {
-        const dirCode = dir === 0 ? 'O' : 'I';
-        const liveList = bus.liveEtaMap[`${dirCode}-${st.seq}`];
-        if (liveList && liveList.length > 0) return liveList.slice(0, 3);
+      if (cached.loading) {
+        return { status: 'loading', items: [], sourceLabel: cached.sourceLabel, dataTimestamp: cached.dataTimestamp || '' };
       }
-
-      // 2. Fallback: deterministic real-time HK wall-clock headway schedule (ticks every second!)
-      const nowMs = Date.now();
-      const hk = getHKNow();
-      const hour = hk.getHours();
-      const totalSec = hk.getHours() * 3600 + hk.getMinutes() * 60 + hk.getSeconds();
-      const isPeak = (hour >= 7 && hour <= 10) || (hour >= 17 && hour <= 20);
-      const isLate = hour >= 0 && hour < 5;
-
-      const baseHeadwayMin = isLate ? 25 : (isPeak ? bus.freqPeak : bus.freqOff);
-      const headwaySec = baseHeadwayMin * 60;
-      const seed = hashString(`${bus.id}-${dir}`) % headwaySec;
-      const stopOffsetSec = Math.round(stopIdx * 128);
-      const phase = (totalSec - seed - stopOffsetSec + headwaySec * 100) % headwaySec;
-      let firstSec = headwaySec - phase;
-      if (firstSec === headwaySec) firstSec = 25;
-
-      const results = [];
-      for (let i = 0; i < 3; i++) {
-        const jitter = ((hashString(`${bus.id}-${dir}-${i}-${Math.floor(totalSec / 600)}`) % 70) - 30);
-        const etaSec = Math.max(15, firstSec + i * headwaySec + (i === 0 ? 0 : jitter));
-        const etaTs = nowMs + etaSec * 1000;
-        const arrivalHK = new Date(hk.getTime() + etaSec * 1000);
-        results.push({
-          etaTs,
-          etaSec,
-          etaMin: Math.floor(etaSec / 60),
-          clock: formatClock(arrivalHK, false),
-          remark: i === 0 ? '推算班次' : (i === 1 ? '推算班次' : '預定班次'),
-          source: 'sim'
-        });
+      if (cached.error) {
+        return { status: 'error', items: [], sourceLabel: cached.sourceLabel, errorMsg: cached.error, dataTimestamp: '' };
       }
-      return results;
+      return {
+        status: 'empty',
+        items: [{ etaTs: null, clock: '--:--', remark: '此站現時暫無班次資料（可能非服務時段或聯營班次）', source: 'live-empty' }],
+        sourceLabel: cached.sourceLabel,
+        dataTimestamp: cached.dataTimestamp || ''
+      };
     }
 
     function computeMtrTrainETAs(lineCode, stationCode) {
@@ -1288,7 +1322,6 @@
       return dirs;
     }
 
-    // Match stop name against MTR stations so live official stops keep MTR transfer chips
     function inferNearbyMtr(stopNameTc) {
       if (!stopNameTc) return [];
       const found = [];
@@ -1301,7 +1334,95 @@
       return found;
     }
 
-    // Fetch live KMB official stops + live ETAs for ANY KMB/XHT route
+    // Polite concurrency batch helper so we never overwhelm data.etabus.gov.hk / Azure Front Door
+    async function runBatched(items, batchSize, worker) {
+      const results = [];
+      for (let i = 0; i < items.length; i += batchSize) {
+        const slice = items.slice(i, i + batchSize);
+        const batchRes = await Promise.all(slice.map(worker));
+        results.push(...batchRes);
+      }
+      return results;
+    }
+
+    // Fetch official KMB route metadata for BOTH directions (exact official orig_tc / dest_tc)
+    async function fetchKmbRouteMeta(route) {
+      const r = route.trim().toUpperCase();
+      if (liveKmbMetaCache[r]) return liveKmbMetaCache[r];
+      const fetchDir = async (dirStr) => {
+        try {
+          const res = await fetch(`${KMB_API}/route/${encodeURIComponent(r)}/${dirStr}/1`);
+          if (!res.ok) return null;
+          const json = await res.json();
+          const d = json?.data;
+          return (d && d.route) ? d : null;
+        } catch {
+          return null;
+        }
+      };
+      const [outbound, inbound] = await Promise.all([fetchDir('outbound'), fetchDir('inbound')]);
+      const meta = { outbound, inbound };
+      if (outbound || inbound) liveKmbMetaCache[r] = meta;
+      return meta;
+    }
+
+    async function fetchKmbStopName(stopId) {
+      if (liveKmbStopCache[stopId]) return liveKmbStopCache[stopId];
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await fetch(`${KMB_API}/stop/${encodeURIComponent(stopId)}`);
+          if (res.ok) {
+            const json = await res.json();
+            const d = json?.data;
+            if (d && (d.name_tc || d.name_en)) {
+              liveKmbStopCache[stopId] = { name: d.name_tc || stopId, en: d.name_en || '' };
+              return liveKmbStopCache[stopId];
+            }
+          }
+        } catch {}
+      }
+      return { name: stopId, en: '' };
+    }
+
+    // Authoritative per-stop KMB ETA call: GET /v1/transport/kmb/eta/{stop_id}/{route}/1
+    // Per KMB spec, this returns up to 3 real ETAs per direction including shared service_type branches
+    async function fetchLiveKmbStopEta(bus, dir, stop) {
+      if (!stop || !stop.stopId) return null;
+      const cacheKey = `${bus.id}:${dir}`;
+      const dirCode = dir === 0 ? 'O' : 'I';
+      const r = encodeURIComponent(bus.route.toUpperCase());
+      try {
+        const res = await fetch(`${KMB_API}/eta/${encodeURIComponent(stop.stopId)}/${r}/1`);
+        if (!res.ok) return null;
+        const json = await res.json();
+        const rows = (json?.data || [])
+          .filter(it => it.dir === dirCode)
+          .sort((a, b) => (Number(a.eta_seq) || 99) - (Number(b.eta_seq) || 99))
+          .map(it => {
+            const etaTs = it.eta ? Date.parse(it.eta) : null;
+            return {
+              etaTs: isNaN(etaTs) ? null : etaTs,
+              clock: it.eta ? formatIsoToHKTime(it.eta, false) : '--:--',
+              remark: it.rmk_tc || (it.eta ? '九巴實時' : '暫無班次'),
+              source: 'kmb-live',
+              dataTimestamp: it.data_timestamp || json.generated_timestamp || ''
+            };
+          });
+
+        if (liveBusRouteCache[cacheKey]) {
+          liveBusRouteCache[cacheKey].etaByStopId[stop.stopId] = rows;
+          liveBusRouteCache[cacheKey].fetchedAt = Date.now();
+          if (rows[0]?.dataTimestamp) liveBusRouteCache[cacheKey].dataTimestamp = rows[0].dataTimestamp;
+          liveBusRouteCache[cacheKey].isLive = true;
+          liveBusRouteCache[cacheKey].error = null;
+        }
+        return rows;
+      } catch {
+        return null;
+      }
+    }
+
+    // Hydrate complete official KMB/LWB route stops + route-eta directly from data.etabus.gov.hk
     async function hydrateLiveKmbRoute(bus, dir, forceRefresh = false) {
       const cacheKey = `${bus.id}:${dir}`;
       const existing = liveBusRouteCache[cacheKey];
@@ -1311,82 +1432,106 @@
 
       const dirStr = dir === 0 ? 'outbound' : 'inbound';
       const dirCode = dir === 0 ? 'O' : 'I';
-      const r = encodeURIComponent(bus.route);
+      const r = encodeURIComponent(bus.route.toUpperCase());
 
       if (!liveBusRouteCache[cacheKey]) {
-        liveBusRouteCache[cacheKey] = { stops: null, etaBySeq: {}, etaByStopId: {}, fetchedAt: 0, isLive: false, loading: true, sourceLabel: '九巴官方實時' };
+        liveBusRouteCache[cacheKey] = {
+          stops: null, etaBySeq: {}, etaByStopId: {},
+          origTc: '', destTc: '', hasReverse: true,
+          fetchedAt: 0, dataTimestamp: '', isLive: false, loading: true, error: null,
+          sourceLabel: 'data.etabus.gov.hk（九巴／龍運官方實時）'
+        };
       } else {
         liveBusRouteCache[cacheKey].loading = true;
+        liveBusRouteCache[cacheKey].error = null;
       }
 
       try {
-        // 1. Fetch official stops only once per route+dir
+        // 1. Official route metadata (exact orig_tc / dest_tc per direction!)
+        const meta = await fetchKmbRouteMeta(bus.route);
+        const dirMeta = dir === 0 ? meta.outbound : meta.inbound;
+        const otherMeta = dir === 0 ? meta.inbound : meta.outbound;
+        if (!dirMeta && !otherMeta) {
+          throw new Error(`data.etabus.gov.hk 找不到九巴路線 ${bus.route}`);
+        }
+        if (!dirMeta && otherMeta) {
+          throw new Error(`路線 ${bus.route} 為單向／循環線，沒有相反方向`);
+        }
+
+        // 2. Official stop list (only fetched once per route+direction)
         let stops = liveBusRouteCache[cacheKey].stops;
         if (!stops) {
-          const rsRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-stop/${r}/${dirStr}/1`);
-          if (!rsRes.ok) throw new Error('KMB route-stop failed');
+          const rsRes = await fetch(`${KMB_API}/route-stop/${r}/${dirStr}/1`);
+          if (!rsRes.ok) throw new Error(`無法載入九巴站點 (HTTP ${rsRes.status})`);
           const rsJson = await rsRes.json();
-          const rawStops = rsJson?.data || [];
-          if (rawStops.length === 0) throw new Error('No KMB stops for direction');
+          const rawStops = (rsJson?.data || []).sort((a, b) => Number(a.seq) - Number(b.seq));
+          if (rawStops.length === 0) throw new Error('此方向暫無車站資料');
 
-          // Fetch stop names in parallel (cached per session)
-          stops = await Promise.all(rawStops.map(async (rs) => {
-            if (!liveKmbStopCache[rs.stop]) {
-              try {
-                const sRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/stop/${rs.stop}`);
-                const sJson = sRes.ok ? await sRes.json() : null;
-                const d = sJson?.data || {};
-                liveKmbStopCache[rs.stop] = { name: d.name_tc || rs.stop, en: d.name_en || '' };
-              } catch {
-                liveKmbStopCache[rs.stop] = { name: rs.stop, en: '' };
-              }
-            }
-            const info = liveKmbStopCache[rs.stop];
-            return {
-              id: `${bus.id}-${dir}-${rs.seq}`,
-              seq: Number(rs.seq),
-              stopId: rs.stop,
-              name: info.name,
-              en: info.en,
-              mtr: inferNearbyMtr(info.name)
-            };
+          // Fetch stop names in polite batches of 6 (cached in localStorage!)
+          const names = await runBatched(rawStops, 6, (rs) => fetchKmbStopName(rs.stop));
+          persistStopCacheSoon('hk_kmb_stop_names_v1', liveKmbStopCache);
+
+          stops = rawStops.map((rs, idx) => ({
+            id: `${bus.id}-${dir}-${rs.seq}`,
+            seq: Number(rs.seq),
+            stopId: rs.stop,
+            name: names[idx].name,
+            en: names[idx].en,
+            mtr: inferNearbyMtr(names[idx].name)
           }));
         }
 
-        // 2. Fetch ALL live ETAs for this route in ONE request
-        const etaRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route-eta/${r}/1`);
-        if (!etaRes.ok) throw new Error('KMB route-eta failed');
+        // 3. Official live route-eta for ALL stops of this route in ONE request
+        const etaRes = await fetch(`${KMB_API}/route-eta/${r}/1`);
+        if (!etaRes.ok) throw new Error(`無法載入九巴實時班次 (HTTP ${etaRes.status})`);
         const etaJson = await etaRes.json();
 
         const etaBySeq = {};
+        let latestDataTs = etaJson?.generated_timestamp || '';
         (etaJson?.data || []).forEach(item => {
-          if (item.dir !== dirCode || !item.eta) return;
-          const etaTs = Date.parse(item.eta);
-          if (isNaN(etaTs)) return;
+          if (item.dir !== dirCode) return;
           const seq = Number(item.seq);
           if (!etaBySeq[seq]) etaBySeq[seq] = [];
+          const etaTs = item.eta ? Date.parse(item.eta) : null;
+          if (item.data_timestamp) latestDataTs = item.data_timestamp;
           etaBySeq[seq].push({
-            etaTs,
-            clock: item.eta.slice(11, 16),
-            remark: item.rmk_tc || '九巴實時',
-            source: 'live',
-            co: 'KMB'
+            etaSeq: Number(item.eta_seq) || 99,
+            etaTs: isNaN(etaTs) ? null : etaTs,
+            clock: item.eta ? formatIsoToHKTime(item.eta, false) : '--:--',
+            remark: item.rmk_tc || (item.eta ? '九巴實時' : '暫無班次'),
+            source: 'kmb-live',
+            dataTimestamp: item.data_timestamp || latestDataTs
           });
         });
-        Object.values(etaBySeq).forEach(arr => arr.sort((a, b) => a.etaTs - b.etaTs));
+        Object.values(etaBySeq).forEach(arr => arr.sort((a, b) => a.etaSeq - b.etaSeq));
 
+        const prevStopEtas = liveBusRouteCache[cacheKey].etaByStopId || {};
         liveBusRouteCache[cacheKey] = {
           stops,
           etaBySeq,
-          etaByStopId: {},
+          etaByStopId: prevStopEtas,
+          origTc: dirMeta.orig_tc,
+          destTc: dirMeta.dest_tc,
+          hasReverse: !!otherMeta,
           fetchedAt: Date.now(),
+          dataTimestamp: latestDataTs,
           isLive: true,
           loading: false,
-          sourceLabel: '九巴官方實時'
+          error: null,
+          sourceLabel: 'data.etabus.gov.hk（九巴／龍運官方實時）'
         };
+
+        // Also update the expanded stop directly via /eta/{stop_id}/{route}/1 for maximum accuracy
+        const expandedStop = stops.find(s => s.id === state.expandedBusStopId);
+        if (expandedStop) {
+          await fetchLiveKmbStopEta(bus, dir, expandedStop);
+        }
+
+        markApiConnected(true);
         return liveBusRouteCache[cacheKey];
-      } catch (e) {
+      } catch (err) {
         liveBusRouteCache[cacheKey].loading = false;
+        liveBusRouteCache[cacheKey].error = err?.message || '無法連線至 data.etabus.gov.hk';
         return null;
       }
     }
@@ -1397,33 +1542,52 @@
       const cacheKey = `${bus.id}:${dir}`;
       const dirCode = dir === 0 ? 'O' : 'I';
       try {
-        const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${encodeURIComponent(stop.stopId)}/${encodeURIComponent(bus.route)}`);
+        const res = await fetch(`${CTB_API}/eta/CTB/${encodeURIComponent(stop.stopId)}/${encodeURIComponent(bus.route.toUpperCase())}`);
         if (!res.ok) return null;
         const json = await res.json();
-        const items = (json?.data || [])
-          .filter(it => it.eta && (!it.dir || it.dir === dirCode))
-          .map(it => ({
-            etaTs: Date.parse(it.eta),
-            clock: it.eta.slice(11, 16),
-            remark: it.rmk_tc || '城巴實時',
-            source: 'live',
-            co: 'CTB'
-          }))
-          .filter(it => !isNaN(it.etaTs))
-          .sort((a, b) => a.etaTs - b.etaTs);
+        const rows = (json?.data || [])
+          .filter(it => !it.dir || it.dir === dirCode)
+          .sort((a, b) => (Number(a.eta_seq) || 99) - (Number(b.eta_seq) || 99))
+          .map(it => {
+            const etaTs = it.eta ? Date.parse(it.eta) : null;
+            return {
+              etaTs: isNaN(etaTs) ? null : etaTs,
+              clock: it.eta ? formatIsoToHKTime(it.eta, false) : '--:--',
+              remark: it.rmk_tc || (it.eta ? '城巴實時' : '暫無班次'),
+              source: 'ctb-live',
+              dataTimestamp: it.data_timestamp || json.generated_timestamp || ''
+            };
+          });
 
         if (liveBusRouteCache[cacheKey]) {
-          liveBusRouteCache[cacheKey].etaByStopId[stop.stopId] = items;
+          liveBusRouteCache[cacheKey].etaByStopId[stop.stopId] = rows;
           liveBusRouteCache[cacheKey].fetchedAt = Date.now();
+          if (rows[0]?.dataTimestamp) liveBusRouteCache[cacheKey].dataTimestamp = rows[0].dataTimestamp;
           liveBusRouteCache[cacheKey].isLive = true;
+          liveBusRouteCache[cacheKey].error = null;
         }
-        return items;
+        return rows;
       } catch {
         return null;
       }
     }
 
-    // Fetch live Citybus official stops + live ETAs for visible/expanded stops
+    async function fetchCtbStopName(stopId) {
+      if (liveCtbStopCache[stopId]) return liveCtbStopCache[stopId];
+      try {
+        const res = await fetch(`${CTB_API}/stop/${encodeURIComponent(stopId)}`);
+        if (res.ok) {
+          const json = await res.json();
+          const d = json?.data;
+          if (d && (d.name_tc || d.name_en)) {
+            liveCtbStopCache[stopId] = { name: d.name_tc || stopId, en: d.name_en || '' };
+            return liveCtbStopCache[stopId];
+          }
+        }
+      } catch {}
+      return { name: stopId, en: '' };
+    }
+
     async function hydrateLiveCtbRoute(bus, dir, forceRefresh = false) {
       const cacheKey = `${bus.id}:${dir}`;
       const existing = liveBusRouteCache[cacheKey];
@@ -1432,172 +1596,193 @@
       }
 
       const dirStr = dir === 0 ? 'outbound' : 'inbound';
-      const r = encodeURIComponent(bus.route);
+      const r = encodeURIComponent(bus.route.toUpperCase());
 
       if (!liveBusRouteCache[cacheKey]) {
-        liveBusRouteCache[cacheKey] = { stops: null, etaBySeq: {}, etaByStopId: {}, fetchedAt: 0, isLive: false, loading: true, sourceLabel: '城巴官方實時' };
+        liveBusRouteCache[cacheKey] = {
+          stops: null, etaBySeq: {}, etaByStopId: {},
+          origTc: '', destTc: '', hasReverse: true,
+          fetchedAt: 0, dataTimestamp: '', isLive: false, loading: true, error: null,
+          sourceLabel: 'rt.data.gov.hk（城巴官方實時）'
+        };
       } else {
         liveBusRouteCache[cacheKey].loading = true;
+        liveBusRouteCache[cacheKey].error = null;
       }
 
       try {
+        // 1. Official Citybus route info
+        if (!liveCtbMetaCache[bus.route]) {
+          const rRes = await fetch(`${CTB_API}/route/CTB/${r}`);
+          if (rRes.ok) {
+            const rJson = await rRes.json();
+            if (rJson?.data?.route) liveCtbMetaCache[bus.route] = rJson.data;
+          }
+        }
+        const meta = liveCtbMetaCache[bus.route];
+        const origTc = meta ? (dir === 0 ? meta.orig_tc : meta.dest_tc) : (dir === 0 ? bus.orig : bus.dest);
+        const destTc = meta ? (dir === 0 ? meta.dest_tc : meta.orig_tc) : (dir === 0 ? bus.dest : bus.orig);
+
+        // 2. Official stops
         let stops = liveBusRouteCache[cacheKey].stops;
         if (!stops) {
-          const rsRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route-stop/CTB/${r}/${dirStr}`);
-          if (!rsRes.ok) throw new Error('CTB route-stop failed');
+          const rsRes = await fetch(`${CTB_API}/route-stop/CTB/${r}/${dirStr}`);
+          if (!rsRes.ok) throw new Error(`無法載入城巴站點 (HTTP ${rsRes.status})`);
           const rsJson = await rsRes.json();
-          const rawStops = rsJson?.data || [];
-          if (rawStops.length === 0) throw new Error('No CTB stops');
+          const rawStops = (rsJson?.data || []).sort((a, b) => Number(a.seq) - Number(b.seq));
+          if (rawStops.length === 0) throw new Error('此方向暫無城巴車站資料');
 
-          stops = await Promise.all(rawStops.map(async (rs) => {
-            if (!liveCtbStopCache[rs.stop]) {
-              try {
-                const sRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/stop/${rs.stop}`);
-                const sJson = sRes.ok ? await sRes.json() : null;
-                const d = sJson?.data || {};
-                liveCtbStopCache[rs.stop] = { name: d.name_tc || rs.stop, en: d.name_en || '' };
-              } catch {
-                liveCtbStopCache[rs.stop] = { name: rs.stop, en: '' };
-              }
-            }
-            const info = liveCtbStopCache[rs.stop];
-            return {
-              id: `${bus.id}-${dir}-${rs.seq}`,
-              seq: Number(rs.seq),
-              stopId: rs.stop,
-              name: info.name,
-              en: info.en,
-              mtr: inferNearbyMtr(info.name)
-            };
+          const names = await runBatched(rawStops, 6, (rs) => fetchCtbStopName(rs.stop));
+          persistStopCacheSoon('hk_ctb_stop_names_v1', liveCtbStopCache);
+
+          stops = rawStops.map((rs, idx) => ({
+            id: `${bus.id}-${dir}-${rs.seq}`,
+            seq: Number(rs.seq),
+            stopId: rs.stop,
+            name: names[idx].name,
+            en: names[idx].en,
+            mtr: inferNearbyMtr(names[idx].name)
           }));
           liveBusRouteCache[cacheKey].stops = stops;
         }
 
-        // Fetch live ETAs for expanded stop + first 8 stops in parallel (fast & polite)
+        liveBusRouteCache[cacheKey].origTc = origTc;
+        liveBusRouteCache[cacheKey].destTc = destTc;
+
+        // 3. Fetch live ETAs for expanded stop + first 8 stops in polite batches
         const targets = new Map();
         const expanded = stops.find(s => s.id === state.expandedBusStopId);
         if (expanded) targets.set(expanded.stopId, expanded);
         stops.slice(0, 8).forEach(s => targets.set(s.stopId, s));
 
-        await Promise.all([...targets.values()].map(s => fetchLiveCtbStopEta(bus, dir, s)));
+        await runBatched([...targets.values()], 4, (s) => fetchLiveCtbStopEta(bus, dir, s));
 
         liveBusRouteCache[cacheKey].fetchedAt = Date.now();
         liveBusRouteCache[cacheKey].isLive = true;
         liveBusRouteCache[cacheKey].loading = false;
+        liveBusRouteCache[cacheKey].error = null;
+        markApiConnected(true);
         return liveBusRouteCache[cacheKey];
-      } catch {
+      } catch (err) {
         liveBusRouteCache[cacheKey].loading = false;
+        liveBusRouteCache[cacheKey].error = err?.message || '無法連線至城巴官方 API';
         return null;
       }
     }
 
     async function ensureLiveBusRoute(bus, dir, forceRefresh = false) {
-      if (!state.liveApiMode || !bus) return null;
+      if (!bus) return null;
       let result = null;
       if (bus.operator === 'CTB') {
         result = await hydrateLiveCtbRoute(bus, dir, forceRefresh);
       } else {
+        // KMB, LWB, and Joint Cross-Harbour routes all query data.etabus.gov.hk directly!
         result = await hydrateLiveKmbRoute(bus, dir, forceRefresh);
-        // If KMB fails for a route, try Citybus automatically
-        if (!result) result = await hydrateLiveCtbRoute(bus, dir, forceRefresh);
+        if (!result && bus.operator === 'XHT') {
+          result = await hydrateLiveCtbRoute(bus, dir, forceRefresh);
+        }
       }
-      if (result && state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === dir) {
-        // Keep expanded stop valid if official stop list replaced preset stop IDs
+      if (state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === dir) {
         const stops = getActiveBusStops(bus, dir);
-        if (state.expandedBusStopId && !stops.some(s => s.id === state.expandedBusStopId)) {
+        if (!state.expandedBusStopId || !stops.some(s => s.id === state.expandedBusStopId)) {
           state.expandedBusStopId = stops[0]?.id || null;
         }
         renderBusDetail(true);
         renderSavedStops();
+      } else if (state.activeTab === 'planner') {
+        renderPlannerResults(true);
       }
       return result;
     }
 
-    // Refresh live ETAs for all saved stops in the background
+    // Refresh real official ETAs for every bookmarked stop directly via stop-level /eta/ API
     async function pollSavedStopsLive() {
-      if (!state.liveApiMode || state.savedStops.length === 0) return;
-      const tasks = state.savedStops.map(async (item) => {
-        const bus = BUS_ROUTES.find(b => b.id === item.busId);
-        if (!bus) return;
+      if (state.savedStops.length === 0) return;
+      await runBatched(state.savedStops, 4, async (item) => {
+        if (!item.stopId) return;
         const dirCode = item.dir === 0 ? 'O' : 'I';
+        const r = encodeURIComponent(item.route.toUpperCase());
+        const key = `${item.busId}:${item.dir}:${item.stopId}`;
         try {
-          if (item.stopId && bus.operator === 'CTB') {
-            const res = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/${encodeURIComponent(item.stopId)}/${encodeURIComponent(bus.route)}`);
-            if (!res.ok) return;
-            const json = await res.json();
-            const etas = (json?.data || [])
-              .filter(it => it.eta && (!it.dir || it.dir === dirCode))
-              .map(it => ({ etaTs: Date.parse(it.eta), clock: it.eta.slice(11, 16), remark: it.rmk_tc || '城巴實時', source: 'live' }))
-              .filter(it => !isNaN(it.etaTs))
-              .sort((a, b) => a.etaTs - b.etaTs);
-            if (etas.length > 0) liveSavedEtaCache[`${item.busId}:${item.dir}:${item.stopId}`] = { etas, fetchedAt: Date.now() };
-          } else if (item.stopId) {
-            const res = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/eta/${encodeURIComponent(item.stopId)}/${encodeURIComponent(bus.route)}/1`);
-            if (!res.ok) return;
-            const json = await res.json();
-            const etas = (json?.data || [])
-              .filter(it => it.eta && it.dir === dirCode)
-              .map(it => ({ etaTs: Date.parse(it.eta), clock: it.eta.slice(11, 16), remark: it.rmk_tc || '九巴實時', source: 'live' }))
-              .filter(it => !isNaN(it.etaTs))
-              .sort((a, b) => a.etaTs - b.etaTs);
-            if (etas.length > 0) liveSavedEtaCache[`${item.busId}:${item.dir}:${item.stopId}`] = { etas, fetchedAt: Date.now() };
-          }
+          const url = item.operator === 'CTB'
+            ? `${CTB_API}/eta/CTB/${encodeURIComponent(item.stopId)}/${r}`
+            : `${KMB_API}/eta/${encodeURIComponent(item.stopId)}/${r}/1`;
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const json = await res.json();
+          const rows = (json?.data || [])
+            .filter(it => !it.dir || it.dir === dirCode)
+            .sort((a, b) => (Number(a.eta_seq) || 99) - (Number(b.eta_seq) || 99))
+            .map(it => {
+              const etaTs = it.eta ? Date.parse(it.eta) : null;
+              return {
+                etaTs: isNaN(etaTs) ? null : etaTs,
+                clock: it.eta ? formatIsoToHKTime(it.eta, false) : '--:--',
+                remark: it.rmk_tc || (it.eta ? '官方實時' : '暫無班次'),
+                source: item.operator === 'CTB' ? 'ctb-live' : 'kmb-live',
+                dataTimestamp: it.data_timestamp || json.generated_timestamp || ''
+              };
+            });
+          const timed = rows.filter(x => x.etaTs && x.etaTs > Date.now() - 60000);
+          liveSavedEtaCache[key] = {
+            status: timed.length > 0 ? 'live' : 'empty',
+            items: timed.length > 0 ? timed.slice(0, 3) : rows.slice(0, 1),
+            fetchedAt: Date.now()
+          };
         } catch {}
       });
-      await Promise.all(tasks);
       if (state.activeTab === 'bus') renderSavedStops();
     }
 
-    // Dynamic search for ANY KMB or Citybus route in Hong Kong
+    // Dynamic real-time search for ANY KMB/LWB (data.etabus.gov.hk) or Citybus route in Hong Kong
     async function fetchLiveAnyBusRoute(routeNum) {
       const r = routeNum.trim().toUpperCase();
       if (!r) return null;
 
-      // Try KMB first
-      try {
-        const infoRes = await fetch(`https://data.etabus.gov.hk/v1/transport/kmb/route/${encodeURIComponent(r)}/outbound/1`);
-        if (infoRes.ok) {
-          const infoJson = await infoRes.json();
-          const info = infoJson?.data;
-          if (info && info.route) {
-            const newBus = {
-              id: `KMB-LIVE-${r}`, route: r, operator: 'KMB', opLabel: '九巴即時', category: 'KMB',
-              color: '#E31D1A', fare: 0, freqPeak: 10, freqOff: 15, hours: '按九巴實時班次',
-              orig: info.orig_tc || '', dest: info.dest_tc || '', stops: []
-            };
-            const idx = BUS_ROUTES.findIndex(b => b.id === newBus.id);
-            if (idx >= 0) BUS_ROUTES[idx] = newBus;
-            else BUS_ROUTES.unshift(newBus);
-            await hydrateLiveKmbRoute(newBus, 0, true);
-            const loaded = liveBusRouteCache[`${newBus.id}:0`];
-            if (loaded && loaded.stops && loaded.stops.length > 0) {
-              newBus.stops = loaded.stops;
-              return newBus;
-            }
-          }
-        }
-      } catch {}
+      // If route already exists in BUS_ROUTES, use it and hydrate live immediately
+      const preset = BUS_ROUTES.find(b => b.route.toUpperCase() === r);
+      if (preset) {
+        await ensureLiveBusRoute(preset, 0, true);
+        return { bus: preset, dir: 0 };
+      }
 
-      // Fallback: Try Citybus
+      // 1. Query data.etabus.gov.hk (covers ALL KMB + LWB routes!)
+      const kmbMeta = await fetchKmbRouteMeta(r);
+      if (kmbMeta.outbound || kmbMeta.inbound) {
+        const primary = kmbMeta.outbound || kmbMeta.inbound;
+        const startDir = kmbMeta.outbound ? 0 : 1;
+        const newBus = {
+          id: `KMB-LIVE-${r}`, route: r, operator: 'KMB', opLabel: '九巴／龍運', category: 'KMB',
+          color: '#E31D1A', fare: 0, freqPeak: 0, freqOff: 0, hours: 'data.etabus.gov.hk 官方實時',
+          orig: primary.orig_tc || '', dest: primary.dest_tc || '', stops: []
+        };
+        BUS_ROUTES.unshift(newBus);
+        await hydrateLiveKmbRoute(newBus, startDir, true);
+        const loaded = liveBusRouteCache[`${newBus.id}:${startDir}`];
+        if (loaded && loaded.stops && loaded.stops.length > 0) {
+          newBus.stops = loaded.stops;
+          return { bus: newBus, dir: startDir };
+        }
+      }
+
+      // 2. Fallback: Citybus rt.data.gov.hk
       try {
-        const infoRes = await fetch(`https://rt.data.gov.hk/v2/transport/citybus/route/CTB/${encodeURIComponent(r)}`);
+        const infoRes = await fetch(`${CTB_API}/route/CTB/${encodeURIComponent(r)}`);
         if (infoRes.ok) {
           const infoJson = await infoRes.json();
           const info = infoJson?.data;
           if (info && info.route) {
             const newBus = {
-              id: `CTB-LIVE-${r}`, route: r, operator: 'CTB', opLabel: '城巴即時', category: 'CTB',
-              color: '#F5B800', fare: 0, freqPeak: 10, freqOff: 15, hours: '按城巴實時班次',
+              id: `CTB-LIVE-${r}`, route: r, operator: 'CTB', opLabel: '城巴', category: 'CTB',
+              color: '#F5B800', fare: 0, freqPeak: 0, freqOff: 0, hours: 'rt.data.gov.hk 官方實時',
               orig: info.orig_tc || '', dest: info.dest_tc || '', stops: []
             };
-            const idx = BUS_ROUTES.findIndex(b => b.id === newBus.id);
-            if (idx >= 0) BUS_ROUTES[idx] = newBus;
-            else BUS_ROUTES.unshift(newBus);
+            BUS_ROUTES.unshift(newBus);
             await hydrateLiveCtbRoute(newBus, 0, true);
             const loaded = liveBusRouteCache[`${newBus.id}:0`];
             if (loaded && loaded.stops && loaded.stops.length > 0) {
               newBus.stops = loaded.stops;
-              return newBus;
+              return { bus: newBus, dir: 0 };
             }
           }
         }
@@ -1607,7 +1792,6 @@
     }
 
     async function fetchLiveMtrSchedule(lineCode, stationCode) {
-      if (!state.liveApiMode) return null;
       const key = `${lineCode}-${stationCode}`;
       const cached = liveMtrCache[key];
       if (cached && Date.now() - cached.ts < 18000) return cached.dirs;
@@ -1655,34 +1839,42 @@
       return null;
     }
 
-    async function tryConnectLiveAPI() {
+    function markApiConnected(ok) {
       const dot = document.getElementById('api-status-dot');
       const lbl = document.getElementById('api-status-label');
-      lbl.textContent = '連線實時 API...';
+      if (!dot || !lbl) return;
+      if (ok) {
+        dot.className = 'w-2 h-2 rounded-full bg-[var(--success)] eta-live-dot shrink-0';
+        lbl.textContent = 'data.etabus.gov.hk 已連線';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-[var(--error)] shrink-0';
+        lbl.textContent = '無法連線官方 API';
+      }
+    }
+
+    async function tryConnectLiveAPI() {
+      const lbl = document.getElementById('api-status-label');
+      if (lbl) lbl.textContent = '連線 data.etabus.gov.hk...';
       try {
         const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), 4500);
-        const res = await fetch('https://data.etabus.gov.hk/v1/transport/kmb/route/1A/outbound/1', { signal: ctrl.signal });
+        const t = setTimeout(() => ctrl.abort(), 6000);
+        const res = await fetch(`${KMB_API}/route/1A/outbound/1`, { signal: ctrl.signal });
         clearTimeout(t);
         if (res.ok) {
-          state.liveApiMode = true;
-          dot.className = 'w-2 h-2 rounded-full bg-[var(--success)] eta-live-dot shrink-0';
-          lbl.textContent = '政府實時已連線';
+          markApiConnected(true);
           const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
           if (state.activeTab === 'bus' && bus) {
             ensureLiveBusRoute(bus, state.busDirection, true);
             pollSavedStopsLive();
           } else if (state.activeTab === 'mtr') {
             renderMtrStationDetail();
+          } else if (state.activeTab === 'planner') {
+            renderPlannerResults();
           }
           return;
         }
-      } catch (e) {
-        // Offline or blocked; fall back gracefully
-      }
-      state.liveApiMode = false;
-      dot.className = 'w-2 h-2 rounded-full bg-[var(--warning)] shrink-0';
-      lbl.textContent = '離線實時推算';
+      } catch {}
+      markApiConnected(false);
     }
 
     // =========================================================================
@@ -1867,21 +2059,43 @@
       return Math.round(Math.min(isBorder ? 54.0 : 30.5, fare) * 10) / 10;
     }
 
+    // Match a preset boarding stop against official live KMB/CTB stops so Route Planner shows exact official ETAs
+    function matchOfficialStop(liveStops, presetStop, origStationName) {
+      if (!Array.isArray(liveStops) || liveStops.length === 0) return null;
+      const keywords = [
+        presetStop.name.replace(/\s*\(.*?\)\s*/g, '').trim(),
+        origStationName
+      ].filter(Boolean);
+      for (const kw of keywords) {
+        const hit = liveStops.find(s => s.name && (s.name.includes(kw) || kw.includes(s.name.replace(/\s*\(.*?\)\s*/g, ''))));
+        if (hit) return hit;
+      }
+      // Fallback: match by first 2 Chinese chars of preset stop name
+      const shortKw = presetStop.name.slice(0, 2);
+      if (shortKw.length >= 2) {
+        const hit = liveStops.find(s => s.name && s.name.includes(shortKw));
+        if (hit) return hit;
+      }
+      return liveStops[0];
+    }
+
     // Find direct bus routes matching origin & destination MTR station codes
-    function findDirectBusRoutes(origCode, destCode) {
+    function findDirectBusRoutes(origCode, destCode, fromLive = false) {
       const matches = [];
+      const origName = MTR_STATIONS[origCode]?.name || '';
       BUS_ROUTES.forEach(bus => {
+        if (!bus.stops || bus.stops.length === 0) return;
         for (let dir = 0; dir <= 1; dir++) {
           const orderedStops = dir === 0 ? bus.stops : [...bus.stops].reverse();
           let boardIdx = -1, alightIdx = -1;
           for (let i = 0; i < orderedStops.length; i++) {
-            if (boardIdx === -1 && orderedStops[i].mtr.includes(origCode)) {
+            if (boardIdx === -1 && (orderedStops[i].mtr || []).includes(origCode)) {
               boardIdx = i;
             }
           }
           if (boardIdx !== -1) {
             for (let j = boardIdx + 1; j < orderedStops.length; j++) {
-              if (orderedStops[j].mtr.includes(destCode)) {
+              if ((orderedStops[j].mtr || []).includes(destCode)) {
                 alightIdx = j;
                 break;
               }
@@ -1889,27 +2103,38 @@
           }
           if (boardIdx !== -1 && alightIdx !== -1) {
             const stopCount = alightIdx - boardIdx;
-            const etas = computeBusETAs(bus, dir, boardIdx);
+            const cacheKey = `${bus.id}:${dir}`;
+            const liveCache = liveBusRouteCache[cacheKey];
+            if (!fromLive && (!liveCache || (!liveCache.isLive && !liveCache.loading))) {
+              ensureLiveBusRoute(bus, dir, false);
+            }
+            const officialStop = (liveCache && liveCache.stops)
+              ? matchOfficialStop(liveCache.stops, orderedStops[boardIdx], origName)
+              : null;
+            const liveRes = officialStop
+              ? getLiveBusStopETAs(bus, dir, officialStop)
+              : { status: liveCache?.error ? 'error' : 'loading', items: [], sourceLabel: 'data.etabus.gov.hk' };
+            const firstWaitMin = (liveRes.status === 'live' && liveRes.items[0]) ? liveRes.items[0].etaMin : 5;
             const rideMin = Math.max(8, Math.round(stopCount * (bus.category === 'AIR' ? 5.5 : 3.8)));
+            const endpoints = getActiveBusEndpoints(bus, dir);
             matches.push({
               mode: 'BUS',
               bus,
               dir,
               boardIdx,
               alightIdx,
-              boardStop: orderedStops[boardIdx],
+              boardStop: officialStop || orderedStops[boardIdx],
               alightStop: orderedStops[alightIdx],
               segmentStops: orderedStops.slice(boardIdx, alightIdx + 1),
               stopCount,
               fare: bus.fare,
-              nextEtaMin: etas[0].etaMin,
-              etas,
-              totalTime: rideMin + etas[0].etaMin,
+              liveRes,
+              totalTime: rideMin + firstWaitMin,
               rideTime: rideMin,
               transfers: 0,
-              destName: dir === 0 ? bus.dest : bus.orig
+              destName: endpoints.dest
             });
-            break; // only one direction can match orig -> dest
+            break;
           }
         }
       });
@@ -1998,7 +2223,7 @@
       input.addEventListener('blur', () => setTimeout(() => dropdown.classList.add('hidden'), 150));
     }
 
-    function renderPlannerResults() {
+    function renderPlannerResults(fromLive = false) {
       const container = document.getElementById('planner-results');
       const heading = document.getElementById('planner-heading');
       const meta = document.getElementById('planner-meta');
@@ -2038,8 +2263,8 @@
         options.push(mtrFewest);
       }
 
-      // 2. Compute Direct Bus options
-      const busMatches = findDirectBusRoutes(state.originCode, state.destCode);
+      // 2. Compute Direct Bus options (with real data.etabus.gov.hk / Citybus ETAs)
+      const busMatches = findDirectBusRoutes(state.originCode, state.destCode, fromLive);
       busMatches.forEach(b => {
         b.tag = '直達巴士免轉車';
         options.push(b);
@@ -2212,6 +2437,24 @@
     function renderBusPlanCard(opt, isTop) {
       const uid = `plan-bus-${Math.random().toString(36).slice(2, 8)}`;
       const badgeTextColor = opt.bus.color === '#F5B800' ? '#111111' : '#FFFFFF';
+      const lr = opt.liveRes || { status: 'loading', items: [] };
+
+      let etaRowHtml = '';
+      if (lr.status === 'live' && lr.items.length > 0) {
+        etaRowHtml = lr.items.map((e, i) => `
+          <span class="px-2 py-0.5 rounded font-mono font-semibold tabular-nums ${i === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}">
+            <span data-eta-ts="${e.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(e.etaTs, 'compact')}</span> (${e.clock})
+          </span>
+        `).join('');
+      } else if (lr.status === 'loading') {
+        etaRowHtml = `<span class="text-xs text-[var(--muted-foreground)]">正在向 data.etabus.gov.hk 讀取實時班次...</span>`;
+      } else if (lr.status === 'error') {
+        etaRowHtml = `<span class="text-xs text-[var(--error)]">未能連線官方實時 API</span>`;
+      } else {
+        const rmk = lr.items?.[0]?.remark || '現時暫無班次資料';
+        etaRowHtml = `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(rmk)}</span>`;
+      }
+
       return `
         <div class="bg-[var(--card)] border ${isTop ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl overflow-hidden">
           <div class="p-4">
@@ -2230,12 +2473,8 @@
                   <span>落車站：<strong class="text-[var(--foreground)]">${opt.alightStop.name}</strong></span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
-                  <span class="text-[var(--muted-foreground)]">實時到站：</span>
-                  ${opt.etas.map((e, i) => `
-                    <span class="px-2 py-0.5 rounded font-mono font-semibold tabular-nums ${i === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}">
-                      <span data-eta-ts="${e.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(e.etaTs, 'compact')}</span> (${e.clock})
-                    </span>
-                  `).join('')}
+                  <span class="text-[var(--muted-foreground)]">官方實時到站：</span>
+                  ${etaRowHtml}
                 </div>
               </div>
 
@@ -2252,7 +2491,7 @@
               </button>
               <button type="button" data-busid="${opt.bus.id}" data-dir="${opt.dir}" data-stopid="${opt.boardStop.id}"
                 class="btn-jump-bus text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-[var(--foreground)] font-medium">
-                查看完整實時巴士到站表 →
+                查看完整官方實時到站表 →
               </button>
             </div>
           </div>
@@ -2273,7 +2512,7 @@
     }
 
     // =========================================================================
-    // 7. RENDERING: TAB 2 — BUS REAL-TIME ETA
+    // 7. RENDERING: TAB 2 — BUS REAL-TIME ETA (100% OFFICIAL DATA.ETABUS.GOV.HK)
     // =========================================================================
     function renderSavedStops() {
       const sec = document.getElementById('saved-stops-section');
@@ -2292,31 +2531,40 @@
 
       grid.innerHTML = state.savedStops.map((item, idx) => {
         const bus = BUS_ROUTES.find(b => b.id === item.busId);
-        if (!bus) return '';
+        const badgeColor = bus ? bus.color : (item.operator === 'CTB' ? '#F5B800' : '#E31D1A');
+        const textColor = badgeColor === '#F5B800' ? '#111111' : '#FFFFFF';
         const liveSaved = item.stopId ? liveSavedEtaCache[`${item.busId}:${item.dir}:${item.stopId}`] : null;
-        const etas = (liveSaved && liveSaved.etas && liveSaved.etas.length > 0)
-          ? liveSaved.etas
-          : computeBusETAs(bus, item.dir, item.stopIdx);
-        const textColor = bus.color === '#F5B800' ? '#111111' : '#FFFFFF';
-        const first = etas[0];
-        const second = etas[1];
+        const first = liveSaved?.items?.[0];
+        const second = liveSaved?.items?.[1];
+
+        let primaryEtaHtml = '<span class="text-xs text-[var(--muted-foreground)]">更新中...</span>';
+        let secondaryEtaHtml = '';
+        if (liveSaved) {
+          if (liveSaved.status === 'live' && first && first.etaTs) {
+            primaryEtaHtml = `<span data-eta-ts="${first.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(first.etaTs, 'compact')}</span>`;
+            secondaryEtaHtml = (second && second.etaTs)
+              ? `下班 <span data-eta-ts="${second.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(second.etaTs, 'compact')}</span>`
+              : (first.clock || '');
+          } else {
+            primaryEtaHtml = `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(first?.remark || '暫無班次')}</span>`;
+          }
+        }
+
         return `
           <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 cursor-pointer hover:border-[var(--primary)] transition-colors saved-stop-card"
-            data-busid="${item.busId}" data-dir="${item.dir}" data-stopidx="${item.stopIdx}" data-stopid="${item.stopId || ''}">
+            data-busid="${item.busId}" data-route="${item.route}" data-dir="${item.dir}" data-stopid="${item.stopId || ''}">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0" style="background:${bus.color};color:${textColor}">${bus.route}</span>
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0" style="background:${badgeColor};color:${textColor}">${item.route}</span>
                 <span class="text-xs font-semibold text-[var(--foreground)] truncate">${item.stopName}</span>
-                ${first?.source === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] shrink-0" title="官方實時"></span>' : ''}
+                ${liveSaved?.status === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0" title="官方實時"></span>' : ''}
               </div>
               <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">往 ${item.destName}</div>
             </div>
             <div class="text-right shrink-0 flex items-center gap-2">
               <div>
-                <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)]" data-eta-ts="${first?.etaTs || ''}" data-eta-fmt="compact">${first ? formatEtaCountdown(first.etaTs, 'compact') : '暫無班次'}</div>
-                <div class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">
-                  ${second ? `下班 <span data-eta-ts="${second.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(second.etaTs, 'compact')}</span>` : '尾班車後'}
-                </div>
+                <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)]">${primaryEtaHtml}</div>
+                <div class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums">${secondaryEtaHtml}</div>
               </div>
               <button type="button" data-rm="${idx}" class="rm-saved-btn p-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]" title="移除收藏">✕</button>
             </div>
@@ -2325,16 +2573,19 @@
       }).join('');
 
       grid.querySelectorAll('.saved-stop-card').forEach(card => {
-        card.addEventListener('click', (e) => {
+        card.addEventListener('click', async (e) => {
           if (e.target.closest('.rm-saved-btn')) return;
-          const bus = BUS_ROUTES.find(b => b.id === card.dataset.busid);
+          let bus = BUS_ROUTES.find(b => b.id === card.dataset.busid);
+          if (!bus && card.dataset.route) {
+            const res = await fetchLiveAnyBusRoute(card.dataset.route);
+            bus = res?.bus;
+          }
           if (!bus) return;
           state.selectedBusId = bus.id;
           state.busDirection = Number(card.dataset.dir);
           const ordered = getActiveBusStops(bus, state.busDirection);
           const byStopId = card.dataset.stopid ? ordered.find(s => s.stopId === card.dataset.stopid) : null;
-          const stop = byStopId || ordered[Number(card.dataset.stopidx)] || ordered[0];
-          state.expandedBusStopId = stop?.id || null;
+          state.expandedBusStopId = byStopId?.id || ordered[0]?.id || null;
           renderBusList();
           renderBusDetail();
           openBusDetailMobile();
@@ -2345,11 +2596,39 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           state.savedStops.splice(Number(btn.dataset.rm), 1);
-          storage.set('hk_transit_saved_stops', state.savedStops);
+          storage.set('hk_transit_saved_stops_v2', state.savedStops);
           renderSavedStops();
           renderBusDetail(true);
         });
       });
+    }
+
+    async function handleLiveBusRouteSearch(rawQuery) {
+      const cleanRoute = (rawQuery || '').trim().toUpperCase();
+      if (!cleanRoute) return;
+      const btn = document.getElementById('btn-bus-live-lookup');
+      const prevText = btn ? btn.textContent : '查實時';
+      if (btn) { btn.disabled = true; btn.textContent = '查詢中...'; }
+      try {
+        const res = await fetchLiveAnyBusRoute(cleanRoute);
+        if (res && res.bus) {
+          state.selectedBusId = res.bus.id;
+          state.busDirection = res.dir;
+          const stops = getActiveBusStops(res.bus, res.dir);
+          state.expandedBusStopId = stops[0]?.id || null;
+          state.busOpFilter = 'ALL';
+          renderBusList();
+          renderBusDetail(true);
+          openBusDetailMobile();
+        } else {
+          const list = document.getElementById('bus-route-list');
+          if (list) {
+            list.innerHTML = `<div class="p-6 text-center text-sm text-[var(--error)]">data.etabus.gov.hk / 城巴 API 找不到「${escapeHtml(cleanRoute)}」線，請確認路線號碼（例如 1A、2、5C、40X、968）</div>`;
+          }
+        }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = prevText; }
+      }
     }
 
     function renderBusList() {
@@ -2361,47 +2640,26 @@
         if (!q) return true;
         if (b.route.toLowerCase().includes(q)) return true;
         if (b.orig.includes(q) || b.dest.includes(q)) return true;
-        return b.stops.some(s => s.name.includes(q) || s.en.toLowerCase().includes(q));
+        return b.stops.some(s => s.name.includes(q) || (s.en || '').toLowerCase().includes(q));
       });
 
       if (filtered.length === 0) {
         const cleanRoute = state.busSearchQuery.trim().toUpperCase();
-        const looksLikeRoute = /^[A-Z0-9]{1,5}$/.test(cleanRoute);
+        const looksLikeRoute = /^[A-Z0-9]{1,6}$/.test(cleanRoute);
         list.innerHTML = `
           <div class="p-6 text-center space-y-3">
-            <div class="text-sm text-[var(--muted-foreground)]">內置清單找不到「${escapeHtml(state.busSearchQuery)}」</div>
+            <div class="text-sm text-[var(--muted-foreground)]">常用清單沒有「${escapeHtml(state.busSearchQuery)}」</div>
             ${looksLikeRoute ? `
               <button id="btn-fetch-bus-live" type="button"
                 class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
-                即時向九巴／城巴官方 API 查詢「${escapeHtml(cleanRoute)}」線 →
+                向 data.etabus.gov.hk 查詢「${escapeHtml(cleanRoute)}」線實時班次 →
               </button>
-            ` : '<div class="text-xs text-[var(--muted-foreground)]">輸入任何九巴或城巴路線號碼（例如 2A、5B、49X、87D、973）可直接即時查詢</div>'}
+            ` : '<div class="text-xs text-[var(--muted-foreground)]">輸入任何九巴／龍運／城巴路線號碼（如 2、2A、5C、40X、87D、A31）按「查實時」即時查詢</div>'}
           </div>
         `;
         const liveBtn = document.getElementById('btn-fetch-bus-live');
         if (liveBtn) {
-          liveBtn.addEventListener('click', async () => {
-            liveBtn.disabled = true;
-            liveBtn.textContent = `正在查詢 ${cleanRoute} 線官方站點及實時到站...`;
-            try {
-              const found = await fetchLiveAnyBusRoute(cleanRoute);
-              if (found) {
-                state.liveApiMode = true;
-                state.selectedBusId = found.id;
-                state.busDirection = 0;
-                state.expandedBusStopId = getActiveBusStops(found, 0)[0]?.id || null;
-                state.busOpFilter = 'ALL';
-                renderBusList();
-                renderBusDetail(true);
-                openBusDetailMobile();
-                return;
-              }
-              liveBtn.textContent = `找不到九巴或城巴「${cleanRoute}」線，請確認號碼`;
-            } catch {
-              liveBtn.textContent = '連線官方 API 失敗，請檢查網絡連線';
-            }
-            liveBtn.disabled = false;
-          });
+          liveBtn.addEventListener('click', () => handleLiveBusRouteSearch(cleanRoute));
         }
         return;
       }
@@ -2409,6 +2667,7 @@
       list.innerHTML = filtered.map(b => {
         const active = b.id === state.selectedBusId;
         const textColor = b.color === '#F5B800' ? '#111111' : '#FFFFFF';
+        const ep = getActiveBusEndpoints(b, 0);
         return `
           <button type="button" data-busid="${b.id}"
             class="w-full px-3.5 py-3 text-left flex items-center justify-between gap-3 transition-colors ${active ? 'bg-[var(--accent)]' : 'hover:bg-[var(--content)]'}">
@@ -2418,14 +2677,13 @@
               </div>
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-[var(--foreground)] truncate">
-                  ${b.orig} ⇄ ${b.dest}
+                  ${ep.orig} ⇄ ${ep.dest}
                 </div>
                 <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-2 mt-0.5">
                   <span>${b.opLabel}</span>
                   <span>・</span>
-                  <span class="tabular-nums">${b.fare > 0 ? '$' + b.fare.toFixed(1) : '實時 API'}</span>
-                  <span>・</span>
-                  <span>${b.fare > 0 ? `約 ${b.freqPeak}-${b.freqOff} 分鐘一班` : b.hours}</span>
+                  <span>${b.operator === 'CTB' ? '城巴官方實時' : 'data.etabus.gov.hk'}</span>
+                  ${b.fare > 0 ? `<span>・</span><span class="tabular-nums">$${b.fare.toFixed(1)}</span>` : ''}
                 </div>
               </div>
             </div>
@@ -2464,99 +2722,146 @@
       const cacheKey = `${bus.id}:${state.busDirection}`;
       const liveMeta = liveBusRouteCache[cacheKey];
 
-      // Automatically hydrate real official KMB / Citybus stops & live ETAs whenever opening or refreshing
-      if (!fromLiveFetch && state.liveApiMode && (!liveMeta || !liveMeta.isLive || Date.now() - liveMeta.fetchedAt >= 18000)) {
+      // Always fetch fresh official stops & ETAs directly from data.etabus.gov.hk / Citybus
+      if (!fromLiveFetch && (!liveMeta || (!liveMeta.loading && (!liveMeta.isLive || Date.now() - liveMeta.fetchedAt >= 18000)))) {
         ensureLiveBusRoute(bus, state.busDirection, false);
       }
 
       const orderedStops = getActiveBusStops(bus, state.busDirection);
-      const origName = state.busDirection === 0 ? bus.orig : bus.dest;
-      const destName = state.busDirection === 0 ? bus.dest : bus.orig;
+      const endpoints = getActiveBusEndpoints(bus, state.busDirection);
+      const origName = endpoints.orig;
+      const destName = endpoints.dest;
       const textColor = bus.color === '#F5B800' ? '#111111' : '#FFFFFF';
       const isLiveRoute = !!(liveMeta && liveMeta.isLive);
-      const isLoadingLive = !!(liveMeta && liveMeta.loading);
-      const lastUpdateStr = (liveMeta && liveMeta.fetchedAt) ? formatClock(new Date(liveMeta.fetchedAt + (new Date().getTimezoneOffset() + 480) * 60000), true) : formatClock(getHKNow(), true);
+      const isLoadingLive = !liveMeta || !!liveMeta.loading;
+      const apiError = liveMeta?.error || null;
+      const dataTsClock = liveMeta?.dataTimestamp ? formatIsoToHKTime(liveMeta.dataTimestamp, true) : '';
       const nextPollIn = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
 
-      const stopsHtml = orderedStops.map((stop, idx) => {
-        const isExpanded = stop.id === state.expandedBusStopId;
-        const etas = computeBusETAs(bus, state.busDirection, idx, stop);
-        const firstEta = etas[0];
-        const isSaved = state.savedStops.some(s =>
-          s.busId === bus.id && s.dir === state.busDirection &&
-          (stop.stopId && s.stopId ? s.stopId === stop.stopId : s.stopIdx === idx)
-        );
-        const mtrChips = (stop.mtr || []).map(code => {
-          const st = MTR_STATIONS[code];
-          const firstLine = MTR_LINES[STATION_LINES[code][0]];
-          return `<span class="px-1.5 py-0.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] inline-flex items-center gap-1">
-            <span class="w-2 h-2 rounded-full inline-block" style="background:${firstLine.color}"></span>${st.name}站
-          </span>`;
-        }).join('');
-
-        return `
-          <div class="bus-timeline-item relative pl-8 pb-3">
-            <div class="timeline-line" style="background:${bus.color};opacity:0.35"></div>
-            <div class="absolute left-[4px] top-3 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[10px] font-bold bg-[var(--card)]"
-              style="border-color:${bus.color};color:${bus.color}">
-            </div>
-
-            <div class="rounded-lg border ${isExpanded ? 'border-[var(--primary)] bg-[var(--content)]' : 'border-[var(--card-border)] hover:bg-[var(--content)]'} transition-colors overflow-hidden">
-              <button type="button" data-stopid="${stop.id}" data-idx="${idx}" class="bus-stop-row w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="flex items-center gap-2">
-                    <span class="text-xs font-mono text-[var(--muted-foreground)] tabular-nums">${idx + 1}.</span>
-                    <span class="text-sm font-semibold text-[var(--foreground)] truncate">${stop.name}</span>
-                  </div>
-                  <div class="text-xs text-[var(--muted-foreground)] truncate ml-5">${stop.en}</div>
-                </div>
-
-                <div class="text-right shrink-0 flex items-center gap-2">
-                  <div class="px-2 py-0.5 rounded text-xs font-mono font-bold tabular-nums ${firstEta && firstEta.etaMin <= 2 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}"
-                    data-eta-ts="${firstEta?.etaTs || ''}" data-eta-fmt="compact">
-                    ${firstEta ? formatEtaCountdown(firstEta.etaTs, 'compact') : '暫無班次'}
-                  </div>
-                  <span class="text-xs text-[var(--muted-foreground)]">${isExpanded ? '▴' : '▾'}</span>
-                </div>
-              </button>
-
-              ${isExpanded ? `
-                <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-3">
-                  <!-- Next 3 Buses (live ticking every second) -->
-                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    ${etas.map((e, ei) => `
-                      <div class="p-2.5 rounded-lg bg-[var(--card)] border ${ei === 0 ? 'border-[var(--primary)]' : 'border-[var(--border)]'} flex sm:flex-col items-center sm:items-start justify-between gap-1">
-                        <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
-                          ${e.source === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0"></span>' : ''}
-                          <span>第 ${ei + 1} 班・${e.remark}</span>
-                        </div>
-                        <div class="flex items-baseline gap-2">
-                          <span class="text-base sm:text-lg font-bold font-mono tabular-nums ${ei === 0 ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}"
-                            data-eta-ts="${e.etaTs}" data-eta-fmt="full">
-                            ${formatEtaCountdown(e.etaTs, 'full')}
-                          </span>
-                          <span class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">${e.clock}</span>
-                        </div>
-                      </div>
-                    `).join('')}
-                  </div>
-
-                  <!-- Actions & MTR Connections -->
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : '<span class="text-xs text-[var(--muted-foreground)]">倒數每秒即時跳動，每 20 秒自動向官方同步</span>'}
-                    </div>
-                    <button type="button" data-save-idx="${idx}"
-                      class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
-                      ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
-                    </button>
-                  </div>
-                </div>
-              ` : ''}
-            </div>
+      let stopsBodyHtml = '';
+      if (isLoadingLive && !isLiveRoute) {
+        stopsBodyHtml = `
+          <div class="p-8 text-center space-y-2">
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在向 ${bus.operator === 'CTB' ? 'rt.data.gov.hk（城巴）' : 'data.etabus.gov.hk（九巴）'} 載入「${bus.route}」線官方車站及實時到站時間...</div>
+            <div class="text-xs text-[var(--muted-foreground)]">只顯示官方實時數據，絕不使用假時間</div>
           </div>
         `;
-      }).join('');
+      } else if (apiError && !isLiveRoute) {
+        stopsBodyHtml = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(apiError)}</div>
+            <button id="btn-retry-bus-api" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+              ↻ 重新連線 data.etabus.gov.hk
+            </button>
+          </div>
+        `;
+      } else {
+        stopsBodyHtml = orderedStops.map((stop, idx) => {
+          const isExpanded = stop.id === state.expandedBusStopId;
+          const etaRes = getLiveBusStopETAs(bus, state.busDirection, stop);
+          const firstItem = etaRes.items[0];
+          const isSaved = state.savedStops.some(s =>
+            s.busId === bus.id && s.dir === state.busDirection &&
+            (stop.stopId && s.stopId ? s.stopId === stop.stopId : s.stopIdx === idx)
+          );
+          const mtrChips = (stop.mtr || []).map(code => {
+            const st = MTR_STATIONS[code];
+            const firstLine = MTR_LINES[STATION_LINES[code][0]];
+            return `<span class="px-1.5 py-0.5 rounded text-xs font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] inline-flex items-center gap-1">
+              <span class="w-2 h-2 rounded-full inline-block" style="background:${firstLine.color}"></span>${st.name}站
+            </span>`;
+          }).join('');
+
+          let badgeHtml = '';
+          if (etaRes.status === 'live' && firstItem && firstItem.etaTs) {
+            const urgent = firstItem.etaMin <= 2;
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs font-mono font-bold tabular-nums ${urgent ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--secondary)] text-[var(--secondary-foreground)]'}"
+              data-eta-ts="${firstItem.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(firstItem.etaTs, 'compact')}</div>`;
+          } else if (etaRes.status === 'loading') {
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">載入中...</div>`;
+          } else {
+            const shortRmk = (firstItem?.remark && firstItem.remark.length <= 8) ? firstItem.remark : '暫無班次';
+            badgeHtml = `<div class="px-2 py-0.5 rounded text-xs bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)]">${escapeHtml(shortRmk)}</div>`;
+          }
+
+          let expandedCardsHtml = '';
+          if (isExpanded) {
+            if (etaRes.status === 'live' && etaRes.items.length > 0) {
+              expandedCardsHtml = `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  ${etaRes.items.map((e, ei) => `
+                    <div class="p-2.5 rounded-lg bg-[var(--card)] border ${ei === 0 ? 'border-[var(--primary)]' : 'border-[var(--border)]'} flex sm:flex-col items-center sm:items-start justify-between gap-1">
+                      <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0"></span>
+                        <span>第 ${ei + 1} 班・${escapeHtml(e.remark)}</span>
+                      </div>
+                      <div class="flex items-baseline gap-2">
+                        <span class="text-base sm:text-lg font-bold font-mono tabular-nums ${ei === 0 ? 'text-[var(--primary)]' : 'text-[var(--foreground)]'}"
+                          data-eta-ts="${e.etaTs}" data-eta-fmt="full">
+                          ${formatEtaCountdown(e.etaTs, 'full')}
+                        </span>
+                        <span class="text-xs font-mono tabular-nums text-[var(--muted-foreground)]">${e.clock}</span>
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
+              `;
+            } else if (etaRes.status === 'loading') {
+              expandedCardsHtml = `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">正在向官方 API 查詢此站最新到站時間...</div>`;
+            } else {
+              expandedCardsHtml = `
+                <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] space-y-1">
+                  <div class="font-semibold text-[var(--foreground)]">官方回報：${escapeHtml(firstItem?.remark || '現時暫無班次資料')}</div>
+                  <div>如屬聯營過海線（如 101、104、112、118、182、601、905），該時段可能由城巴開出。</div>
+                </div>
+              `;
+            }
+          }
+
+          return `
+            <div class="bus-timeline-item relative pl-8 pb-3">
+              <div class="timeline-line" style="background:${bus.color};opacity:0.35"></div>
+              <div class="absolute left-[4px] top-3 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[10px] font-bold bg-[var(--card)]"
+                style="border-color:${bus.color};color:${bus.color}">
+              </div>
+
+              <div class="rounded-lg border ${isExpanded ? 'border-[var(--primary)] bg-[var(--content)]' : 'border-[var(--card-border)] hover:bg-[var(--content)]'} transition-colors overflow-hidden">
+                <button type="button" data-stopid="${stop.id}" data-idx="${idx}" class="bus-stop-row w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-mono text-[var(--muted-foreground)] tabular-nums">${stop.seq || idx + 1}.</span>
+                      <span class="text-sm font-semibold text-[var(--foreground)] truncate">${stop.name}</span>
+                    </div>
+                    <div class="text-xs text-[var(--muted-foreground)] truncate ml-5">${stop.en || ''}</div>
+                  </div>
+
+                  <div class="text-right shrink-0 flex items-center gap-2">
+                    ${badgeHtml}
+                    <span class="text-xs text-[var(--muted-foreground)]">${isExpanded ? '▴' : '▾'}</span>
+                  </div>
+                </button>
+
+                ${isExpanded ? `
+                  <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-3">
+                    ${expandedCardsHtml}
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : `<span class="text-xs text-[var(--muted-foreground)]">車站代碼：${stop.stopId || '-'}</span>`}
+                      </div>
+                      ${stop.stopId ? `
+                        <button type="button" data-save-idx="${idx}"
+                          class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
+                          ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
+                        </button>
+                      ` : ''}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
       container.innerHTML = `
         <div class="p-4 border-b border-[var(--card-border)] space-y-3">
@@ -2567,15 +2872,17 @@
               </div>
               <div class="min-w-0">
                 <div class="text-base font-bold text-[var(--foreground)] truncate">往 ${destName}</div>
-                <div class="text-xs text-[var(--muted-foreground)] truncate">由 ${origName} 開出・${bus.opLabel}</div>
+                <div class="text-xs text-[var(--muted-foreground)] truncate">由 ${origName} 開出・${bus.opLabel}・${state.busDirection === 0 ? '去程 (O)' : '回程 (I)'}</div>
               </div>
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-              <button id="btn-bus-dir" type="button"
-                class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)]">
-                ⇄ 轉方向（往 ${origName}）
-              </button>
+              ${endpoints.hasReverse ? `
+                <button id="btn-bus-dir" type="button"
+                  class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)]">
+                  ⇄ 轉方向（往 ${origName}）
+                </button>
+              ` : '<span class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]">單向／循環線</span>'}
               <button id="btn-bus-refresh" type="button"
                 class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
                 ↻ 立即更新
@@ -2583,28 +2890,27 @@
             </div>
           </div>
 
-          <!-- Live Realtime Sync Banner -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${isLiveRoute ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
+          <!-- Official Live Data Source Banner -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${isLiveRoute ? 'border-[var(--success)] bg-[var(--content)]' : (apiError ? 'border-[var(--error)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]')}">
             <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${isLiveRoute ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
-              <span class="font-semibold text-[var(--foreground)]">
-                ${isLoadingLive ? '正在同步政府實時到站數據...' : (isLiveRoute ? `${liveMeta.sourceLabel}（每秒倒數）` : '實時推算模式（每秒倒數）')}
+              <span class="w-2 h-2 rounded-full shrink-0 ${isLiveRoute ? 'bg-[var(--success)] eta-live-dot' : (apiError ? 'bg-[var(--error)]' : 'bg-[var(--warning)]')}"></span>
+              <span class="font-semibold text-[var(--foreground)] truncate">
+                ${isLoadingLive && !isLiveRoute ? '正在連線 data.etabus.gov.hk...' : (isLiveRoute ? liveMeta.sourceLabel : (apiError || '準備讀取官方實時數據'))}
               </span>
-              <span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・更新於 ${lastUpdateStr}</span>
+              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${dataTsClock}</span>` : ''}
             </div>
             <span id="bus-poll-countdown" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
           </div>
 
           <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] px-3 py-2 rounded-lg border border-[var(--card-border)]">
-            ${bus.fare > 0 ? `<span>全程車費：<strong class="text-[var(--foreground)] tabular-nums">$${bus.fare.toFixed(1)}</strong></span>` : ''}
-            <span>服務時間：<strong class="text-[var(--foreground)] tabular-nums">${bus.hours}</strong></span>
-            ${bus.fare > 0 ? `<span>班次：<strong class="text-[var(--foreground)]">繁忙 ${bus.freqPeak} 分 / 非繁忙 ${bus.freqOff} 分</strong></span>` : ''}
-            <span>共 <strong class="text-[var(--foreground)] tabular-nums">${orderedStops.length}</strong> 個站</span>
+            ${bus.fare > 0 ? `<span>參考車費：<strong class="text-[var(--foreground)] tabular-nums">$${bus.fare.toFixed(1)}</strong></span>` : ''}
+            <span>共 <strong class="text-[var(--foreground)] tabular-nums">${orderedStops.length}</strong> 個官方車站</span>
+            <span>點擊任意車站即查 <code class="font-mono">/eta/{stop_id}/${bus.route}/1</code></span>
           </div>
         </div>
 
         <div id="bus-stops-scroll" class="p-4 max-h-[560px] overflow-y-auto">
-          ${stopsHtml}
+          ${stopsBodyHtml}
         </div>
       `;
 
@@ -2613,25 +2919,26 @@
         newScrollEl.scrollTop = savedScrollTop;
       }
 
-      document.getElementById('btn-bus-dir').addEventListener('click', () => {
-        state.busDirection = state.busDirection === 0 ? 1 : 0;
-        const rev = getActiveBusStops(bus, state.busDirection);
-        state.expandedBusStopId = rev[0]?.id || null;
-        renderBusDetail();
-      });
+      const retryBtn = document.getElementById('btn-retry-bus-api');
+      if (retryBtn) {
+        retryBtn.addEventListener('click', () => ensureLiveBusRoute(bus, state.busDirection, true));
+      }
+
+      const dirBtn = document.getElementById('btn-bus-dir');
+      if (dirBtn) {
+        dirBtn.addEventListener('click', () => {
+          state.busDirection = state.busDirection === 0 ? 1 : 0;
+          state.expandedBusStopId = null;
+          renderBusDetail();
+        });
+      }
 
       document.getElementById('btn-bus-refresh').addEventListener('click', async () => {
         const btn = document.getElementById('btn-bus-refresh');
-        if (btn) btn.textContent = '更新中...';
+        if (btn) btn.textContent = '同步中...';
         state.lastRefreshSec = 0;
-        if (state.liveApiMode) {
-          await ensureLiveBusRoute(bus, state.busDirection, true);
-          await pollSavedStopsLive();
-        } else {
-          await tryConnectLiveAPI();
-          renderBusDetail(true);
-          renderSavedStops();
-        }
+        await ensureLiveBusRoute(bus, state.busDirection, true);
+        await pollSavedStopsLive();
       });
 
       container.querySelectorAll('.bus-stop-row').forEach(btn => {
@@ -2640,11 +2947,15 @@
           const idx = Number(btn.dataset.idx);
           state.expandedBusStopId = state.expandedBusStopId === clickedId ? null : clickedId;
           renderBusDetail(true);
-          // For Citybus stops, fetch fresh live ETA for the newly expanded stop immediately!
-          if (state.expandedBusStopId && state.liveApiMode && bus.operator === 'CTB') {
+          // Immediately query authoritative stop-level /eta/{stop_id}/{route}/1 for BOTH KMB & Citybus!
+          if (state.expandedBusStopId) {
             const stopObj = orderedStops[idx];
             if (stopObj && stopObj.stopId) {
-              await fetchLiveCtbStopEta(bus, state.busDirection, stopObj);
+              if (bus.operator === 'CTB') {
+                await fetchLiveCtbStopEta(bus, state.busDirection, stopObj);
+              } else {
+                await fetchLiveKmbStopEta(bus, state.busDirection, stopObj);
+              }
               if (state.activeTab === 'bus' && state.selectedBusId === bus.id) {
                 renderBusDetail(true);
               }
@@ -2657,24 +2968,26 @@
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.saveIdx);
           const stopObj = orderedStops[idx];
+          if (!stopObj || !stopObj.stopId) return;
           const existIdx = state.savedStops.findIndex(s =>
-            s.busId === bus.id && s.dir === state.busDirection &&
-            (stopObj.stopId && s.stopId ? s.stopId === stopObj.stopId : s.stopIdx === idx)
+            s.busId === bus.id && s.dir === state.busDirection && s.stopId === stopObj.stopId
           );
           if (existIdx >= 0) {
             state.savedStops.splice(existIdx, 1);
           } else {
             state.savedStops.unshift({
               busId: bus.id,
+              operator: bus.operator,
+              route: bus.route,
               dir: state.busDirection,
               stopIdx: idx,
-              stopId: stopObj.stopId || null,
+              stopId: stopObj.stopId,
+              seq: stopObj.seq,
               stopName: stopObj.name,
-              route: bus.route,
               destName
             });
           }
-          storage.set('hk_transit_saved_stops', state.savedStops);
+          storage.set('hk_transit_saved_stops_v2', state.savedStops);
           renderSavedStops();
           renderBusDetail(true);
           pollSavedStopsLive();
@@ -3029,7 +3342,7 @@
         renderSavedStops();
         renderBusList();
         renderBusDetail();
-        if (state.liveApiMode) pollSavedStopsLive();
+        pollSavedStopsLive();
       } else if (tab === 'mtr') {
         renderMtrLinePills();
         renderMtrMap();
@@ -3071,21 +3384,19 @@
     async function pollActiveLiveData() {
       if (state.activeTab === 'bus') {
         const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
-        if (state.liveApiMode && bus) {
+        if (bus) {
           await ensureLiveBusRoute(bus, state.busDirection, true);
-          await pollSavedStopsLive();
-        } else {
-          renderSavedStops();
-          renderBusDetail(true);
         }
+        await pollSavedStopsLive();
       } else if (state.activeTab === 'mtr') {
-        if (state.liveApiMode) {
-          const linesHere = STATION_LINES[state.selectedMtrStation] || [];
-          await Promise.all(linesHere.map(lc => fetchLiveMtrSchedule(lc, state.selectedMtrStation)));
-        }
+        const linesHere = STATION_LINES[state.selectedMtrStation] || [];
+        await Promise.all(linesHere.map(lc => fetchLiveMtrSchedule(lc, state.selectedMtrStation)));
         renderMtrStationDetail(true);
       } else if (state.activeTab === 'planner') {
-        renderPlannerResults();
+        // Refresh live ETAs for any direct bus routes matched in the current plan
+        const busMatches = findDirectBusRoutes(state.originCode, state.destCode, true);
+        await Promise.all(busMatches.map(m => ensureLiveBusRoute(m.bus, m.dir, true)));
+        renderPlannerResults(true);
       }
     }
 
@@ -3173,14 +3484,22 @@
         });
       });
 
-      // Bus search & filters
+      // Bus search & filters + direct data.etabus.gov.hk lookup
       const busSearch = document.getElementById('bus-search');
       const busClear = document.getElementById('bus-search-clear');
+      const busLookupBtn = document.getElementById('btn-bus-live-lookup');
       busSearch.addEventListener('input', () => {
         state.busSearchQuery = busSearch.value;
         busClear.classList.toggle('hidden', !state.busSearchQuery);
         renderBusList();
       });
+      busSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleLiveBusRouteSearch(busSearch.value);
+        }
+      });
+      busLookupBtn.addEventListener('click', () => handleLiveBusRouteSearch(busSearch.value));
       busClear.addEventListener('click', () => {
         busSearch.value = '';
         state.busSearchQuery = '';
