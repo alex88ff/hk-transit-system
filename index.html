@@ -313,14 +313,14 @@
           <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
             <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
-                <input id="bus-search" type="text" placeholder="輸入路線、站名或巴士站編號（如 1A、KT622、001313）"
+                <input id="bus-search" type="text" placeholder="輸入路線、公司+號碼、站名或站號（如 15、城巴 6、九巴 2X、KT622）"
                   class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
               </div>
               <button id="btn-bus-live-lookup" type="button"
                 class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0 whitespace-nowrap"
-                title="直接向 data.etabus.gov.hk 查詢此巴士路線實時到站">
+                title="同時向九巴（data.etabus.gov.hk）及城巴（rt.data.gov.hk）查詢此路線實時到站">
                 查實時
               </button>
             </div>
@@ -1823,6 +1823,7 @@
       busOpFilter: 'ALL',
       busSearchQuery: '',
       busStopFilter: '',
+      busAllRoutes: { KMB: {}, CTB: {}, loadedKmb: false, loadedCtb: false, loading: false, fetchedAt: 0 },
       // Green Minibus (GMB) state
       gmbRegionFilter: 'ALL', // ALL | HKI | KLN | NT
       gmbSearchQuery: '',
@@ -2260,13 +2261,326 @@
       return results;
     }
 
+    // =========================================================================
+    // 4A-0. DUAL-OPERATOR BUS DIRECTORY (KMB/LWB + CITYBUS) & HELPERS
+    //       Ensures routes shared by two bus companies (both distinct routes
+    //       like 1/2/2X/6/11/15 and joint routes like 101/104/112/601/681)
+    //       are ALWAYS searchable and switchable in 1 click.
+    // =========================================================================
+    function getBusOperatorGroup(busOrOp) {
+      const op = typeof busOrOp === 'string' ? busOrOp.toUpperCase() : String(busOrOp?.operator || '').toUpperCase();
+      return op === 'CTB' ? 'CTB' : 'KMB';
+    }
+
+    function isCrossHarbourBusRoute(route) {
+      const r = String(route || '').trim().toUpperCase();
+      return /^(1\d\d|3\d\d|6\d\d|9\d\d|N1\d\d|N3\d\d|N6\d\d|N9\d\d)[A-Z]?$/.test(r);
+    }
+
+    function inferBusCategory(route, opGroup) {
+      const r = String(route || '').trim().toUpperCase();
+      if (/^(A|NA)\d/.test(r)) return 'AIR';
+      if (isCrossHarbourBusRoute(r)) return 'XHT';
+      return opGroup === 'CTB' ? 'CTB' : 'KMB';
+    }
+
+    function parseBusSearchQuery(raw) {
+      const trimmed = String(raw || '').trim();
+      if (!trimmed) return { raw: '', opHint: null, routeQuery: '', textQuery: '' };
+      let opHint = null;
+      let rest = trimmed;
+      const kmbLeadRe = /^(?:九巴|九龍巴士|龍運|kmb|lwb)\s*/i;
+      const ctbLeadRe = /^(?:城巴|新巴|ctb|nwfb)\s*/i;
+      const kmbTrailRe = /\s*(?:九巴|九龍巴士|龍運|kmb|lwb)$/i;
+      const ctbTrailRe = /\s*(?:城巴|新巴|ctb|nwfb)$/i;
+      if (kmbLeadRe.test(rest)) { opHint = 'KMB'; rest = rest.replace(kmbLeadRe, '').trim(); }
+      else if (ctbLeadRe.test(rest)) { opHint = 'CTB'; rest = rest.replace(ctbLeadRe, '').trim(); }
+      else if (kmbTrailRe.test(rest)) { opHint = 'KMB'; rest = rest.replace(kmbTrailRe, '').trim(); }
+      else if (ctbTrailRe.test(rest)) { opHint = 'CTB'; rest = rest.replace(ctbTrailRe, '').trim(); }
+
+      const cleanUpper = rest.toUpperCase();
+      const routeQuery = /^[A-Z0-9]{1,6}$/.test(cleanUpper) ? cleanUpper : '';
+      return { raw: trimmed, opHint, routeQuery, textQuery: rest.toLowerCase() };
+    }
+
+    function busMatchesOpFilter(item, opFilter) {
+      if (!opFilter || opFilter === 'ALL') return true;
+      const opGroup = getBusOperatorGroup(item.opGroup || item.operator);
+      const cat = item.category || inferBusCategory(item.route, opGroup);
+      if (opFilter === 'KMB') return opGroup === 'KMB';
+      if (opFilter === 'CTB') return opGroup === 'CTB';
+      if (opFilter === 'XHT') return cat === 'XHT';
+      if (opFilter === 'AIR') return cat === 'AIR';
+      return true;
+    }
+
+    function isLikelyJointBusRoute(route, kmbItem = null, ctbItem = null) {
+      const r = String(route || '').trim().toUpperCase();
+      if (!r) return false;
+      const hasKmb = !!(kmbItem || state.busAllRoutes.KMB[r] || BUS_ROUTES.some(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === 'KMB'));
+      const hasCtb = !!(ctbItem || state.busAllRoutes.CTB[r] || BUS_ROUTES.some(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === 'CTB'));
+      if (!hasKmb || !hasCtb) return false;
+      if (isCrossHarbourBusRoute(r) || r === 'S1') return true;
+      const normEp = (s) => String(s || '').replace(/[\s()（）\-\/]/g, '').replace(/(巴士)?總站$|站$|碼頭$/g, '');
+      const kOrig = normEp(kmbItem?.orig || state.busAllRoutes.KMB[r]?.orig);
+      const kDest = normEp(kmbItem?.dest || state.busAllRoutes.KMB[r]?.dest);
+      const cOrig = normEp(ctbItem?.orig || state.busAllRoutes.CTB[r]?.orig);
+      const cDest = normEp(ctbItem?.dest || state.busAllRoutes.CTB[r]?.dest);
+      const pairOverlap = (a, b) => a.length >= 2 && b.length >= 2 && (a.includes(b.slice(0, 2)) || b.includes(a.slice(0, 2)));
+      return (pairOverlap(kOrig, cOrig) && pairOverlap(kDest, cDest)) || (pairOverlap(kOrig, cDest) && pairOverlap(kDest, cOrig));
+    }
+
+    function parseKmbDirectoryData(rows) {
+      const grouped = {};
+      (Array.isArray(rows) ? rows : []).forEach(row => {
+        const r = String(row?.route || '').trim().toUpperCase();
+        if (!r) return;
+        const st = String(row.service_type || '1').trim();
+        const stNum = parseInt(st, 10) || 99;
+        const bound = String(row.bound || 'O').toUpperCase();
+        if (!grouped[r] || stNum < grouped[r].stNum) {
+          grouped[r] = { route: r, serviceType: st, stNum, outbound: null, inbound: null };
+        }
+        if (grouped[r].serviceType === st) {
+          if (bound === 'O' && !grouped[r].outbound) grouped[r].outbound = row;
+          if (bound === 'I' && !grouped[r].inbound) grouped[r].inbound = row;
+        }
+      });
+      const out = {};
+      Object.keys(grouped).forEach(r => {
+        const g = grouped[r];
+        const primary = g.outbound || g.inbound;
+        if (!primary) return;
+        out[r] = {
+          route: r,
+          serviceType: g.serviceType,
+          orig: primary.orig_tc || primary.orig_en || '',
+          dest: primary.dest_tc || primary.dest_en || '',
+          origEn: primary.orig_en || '',
+          destEn: primary.dest_en || '',
+          hasOut: !!g.outbound,
+          hasIn: !!g.inbound
+        };
+        const metaKey = `${r}:${g.serviceType}`;
+        if (!liveKmbMetaCache[metaKey]) {
+          liveKmbMetaCache[metaKey] = { outbound: g.outbound, inbound: g.inbound, serviceType: g.serviceType };
+        }
+        if (g.serviceType === '1' && !liveKmbMetaCache[r]) {
+          liveKmbMetaCache[r] = liveKmbMetaCache[metaKey];
+        }
+      });
+      return out;
+    }
+
+    function parseCtbDirectoryData(rows) {
+      const out = {};
+      (Array.isArray(rows) ? rows : []).forEach(row => {
+        const r = String(row?.route || '').trim().toUpperCase();
+        if (!r || out[r]) return;
+        out[r] = {
+          route: r,
+          orig: row.orig_tc || row.orig_en || '',
+          dest: row.dest_tc || row.dest_en || '',
+          origEn: row.orig_en || '',
+          destEn: row.dest_en || ''
+        };
+        if (!liveCtbMetaCache[r]) {
+          liveCtbMetaCache[r] = row;
+        }
+      });
+      return out;
+    }
+
+    // Hydrate cached KMB + Citybus full route directories from localStorage (24h TTL)
+    (function initCachedBusDirectory() {
+      const cached = storage.get('hk_bus_directory_v1', null);
+      if (!cached || !cached.fetchedAt || (Date.now() - cached.fetchedAt > 86400000)) return;
+      if (cached.KMB && typeof cached.KMB === 'object') {
+        Object.keys(cached.KMB).forEach(r => {
+          const v = cached.KMB[r];
+          if (Array.isArray(v)) {
+            state.busAllRoutes.KMB[r] = {
+              route: r, orig: v[0] || '', dest: v[1] || '',
+              serviceType: v[2] || '1', hasOut: v[3] !== 0, hasIn: v[4] !== 0,
+              origEn: '', destEn: ''
+            };
+          }
+        });
+        state.busAllRoutes.loadedKmb = Object.keys(state.busAllRoutes.KMB).length > 0;
+      }
+      if (cached.CTB && typeof cached.CTB === 'object') {
+        Object.keys(cached.CTB).forEach(r => {
+          const v = cached.CTB[r];
+          if (Array.isArray(v)) {
+            state.busAllRoutes.CTB[r] = {
+              route: r, orig: v[0] || '', dest: v[1] || '', origEn: '', destEn: ''
+            };
+          }
+        });
+        state.busAllRoutes.loadedCtb = Object.keys(state.busAllRoutes.CTB).length > 0;
+      }
+      state.busAllRoutes.fetchedAt = cached.fetchedAt;
+    })();
+
+    async function fetchAllBusRouteDirectories(force = false) {
+      if (state.busAllRoutes.loading) return state.busAllRoutes;
+      const fresh = !force && state.busAllRoutes.loadedKmb && state.busAllRoutes.loadedCtb &&
+        (Date.now() - state.busAllRoutes.fetchedAt < 86400000);
+      if (fresh) return state.busAllRoutes;
+
+      state.busAllRoutes.loading = true;
+      try {
+        const fetchWithTimeout = async (url, timeoutMs = 8000) => {
+          const ctrl = new AbortController();
+          const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+          try {
+            const res = await fetch(url, { signal: ctrl.signal });
+            if (!res.ok) return null;
+            return await res.json();
+          } catch {
+            return null;
+          } finally {
+            clearTimeout(tid);
+          }
+        };
+
+        const [kmbJson, ctbJson] = await Promise.all([
+          (force || !state.busAllRoutes.loadedKmb) ? fetchWithTimeout(`${KMB_API}/route/`) : Promise.resolve(null),
+          (force || !state.busAllRoutes.loadedCtb) ? fetchWithTimeout(`${CTB_API}/route/CTB`) : Promise.resolve(null)
+        ]);
+
+        let updated = false;
+        if (kmbJson && Array.isArray(kmbJson.data) && kmbJson.data.length > 0) {
+          state.busAllRoutes.KMB = parseKmbDirectoryData(kmbJson.data);
+          state.busAllRoutes.loadedKmb = true;
+          updated = true;
+        }
+        if (ctbJson && Array.isArray(ctbJson.data) && ctbJson.data.length > 0) {
+          state.busAllRoutes.CTB = parseCtbDirectoryData(ctbJson.data);
+          state.busAllRoutes.loadedCtb = true;
+          updated = true;
+        }
+        if (updated) {
+          state.busAllRoutes.fetchedAt = Date.now();
+          const compactKmb = {};
+          Object.keys(state.busAllRoutes.KMB).forEach(r => {
+            const d = state.busAllRoutes.KMB[r];
+            compactKmb[r] = [d.orig, d.dest, d.serviceType || '1', d.hasOut ? 1 : 0, d.hasIn ? 1 : 0];
+          });
+          const compactCtb = {};
+          Object.keys(state.busAllRoutes.CTB).forEach(r => {
+            const d = state.busAllRoutes.CTB[r];
+            compactCtb[r] = [d.orig, d.dest];
+          });
+          storage.set('hk_bus_directory_v1', {
+            fetchedAt: state.busAllRoutes.fetchedAt,
+            KMB: compactKmb,
+            CTB: compactCtb
+          });
+          if (state.activeTab === 'bus') {
+            renderBusList();
+            renderBusDetail(true);
+          }
+        }
+      } finally {
+        state.busAllRoutes.loading = false;
+      }
+      return state.busAllRoutes;
+    }
+
+    function ensureBusEntryInRoutes(opGroup, route, meta = {}) {
+      const r = String(route || '').trim().toUpperCase();
+      const group = getBusOperatorGroup(opGroup);
+      if (!r) return null;
+
+      const existing = BUS_ROUTES.find(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === group);
+      if (existing) {
+        if (!existing.orig && meta.orig) existing.orig = meta.orig;
+        if (!existing.dest && meta.dest) existing.dest = meta.dest;
+        if (meta.serviceType && !existing.serviceType) existing.serviceType = meta.serviceType;
+        return existing;
+      }
+
+      const dirEntry = state.busAllRoutes[group]?.[r];
+      const cat = inferBusCategory(r, group);
+      const isJoint = isLikelyJointBusRoute(r, group === 'KMB' ? meta : null, group === 'CTB' ? meta : null);
+      const id = group === 'CTB' ? `CTB-LIVE-${r}` : `KMB-LIVE-${r}`;
+      const newBus = {
+        id,
+        route: r,
+        operator: group,
+        opLabel: group === 'CTB'
+          ? (cat === 'AIR' ? '城巴機場' : (isJoint ? '城巴（聯營）' : '城巴'))
+          : (cat === 'AIR' ? '龍運機場' : (isJoint ? '九巴（聯營）' : '九巴／龍運')),
+        category: cat,
+        color: group === 'CTB'
+          ? (cat === 'AIR' ? '#007A87' : '#F5B800')
+          : (cat === 'XHT' ? '#C8102E' : '#E31D1A'),
+        serviceType: meta.serviceType || dirEntry?.serviceType || '1',
+        fare: 0,
+        freqPeak: 0,
+        freqOff: 0,
+        hours: group === 'CTB' ? 'rt.data.gov.hk 官方實時' : 'data.etabus.gov.hk 官方實時',
+        orig: meta.orig || dirEntry?.orig || '',
+        dest: meta.dest || dirEntry?.dest || '',
+        stops: []
+      };
+      if (!BUS_ROUTES.some(b => b.id === newBus.id)) {
+        BUS_ROUTES.unshift(newBus);
+      }
+      return newBus;
+    }
+
+    function getSameNumberBusOptions(route) {
+      const r = String(route || '').trim().toUpperCase();
+      if (!r) return [];
+      const opts = [];
+      ['KMB', 'CTB'].forEach(group => {
+        const existing = BUS_ROUTES.find(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === group);
+        const dirEntry = state.busAllRoutes[group]?.[r];
+        if (!existing && !dirEntry) return;
+        const ep = existing ? getActiveBusEndpoints(existing, 0) : { orig: dirEntry.orig, dest: dirEntry.dest };
+        const cat = existing?.category || inferBusCategory(r, group);
+        opts.push({
+          opGroup: group,
+          route: r,
+          busId: existing ? existing.id : `${group}-LIVE-${r}`,
+          existingBus: existing || null,
+          orig: ep.orig || dirEntry?.orig || '',
+          dest: ep.dest || dirEntry?.dest || '',
+          color: existing?.color || (group === 'CTB' ? (cat === 'AIR' ? '#007A87' : '#F5B800') : (cat === 'XHT' ? '#C8102E' : '#E31D1A')),
+          opLabel: group === 'CTB' ? (cat === 'AIR' ? '城巴機場' : '城巴') : (cat === 'AIR' ? '九巴／龍運' : '九巴'),
+          category: cat,
+          serviceType: existing?.serviceType || dirEntry?.serviceType || '1'
+        });
+      });
+      const joint = opts.length > 1 && isLikelyJointBusRoute(
+        r,
+        opts.find(o => o.opGroup === 'KMB'),
+        opts.find(o => o.opGroup === 'CTB')
+      );
+      return opts.map(o => ({ ...o, isJoint: joint }));
+    }
+
+    function syncBusOpFilterPills() {
+      document.querySelectorAll('.op-filter-btn').forEach(b => {
+        const on = b.dataset.op === state.busOpFilter;
+        b.className = `op-filter-btn px-2.5 py-1 rounded-md text-xs ${on ? 'font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]' : 'font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}`;
+      });
+    }
+
     // Fetch official KMB route metadata for BOTH directions (exact official orig_tc / dest_tc)
-    async function fetchKmbRouteMeta(route) {
+    async function fetchKmbRouteMeta(route, preferredServiceType = null) {
       const r = route.trim().toUpperCase();
-      if (liveKmbMetaCache[r]) return liveKmbMetaCache[r];
-      const fetchDir = async (dirStr) => {
+      const dirSt = state.busAllRoutes.KMB[r]?.serviceType;
+      const tryTypes = [];
+      [preferredServiceType, dirSt, '1', '2'].forEach(st => {
+        if (st && !tryTypes.includes(String(st))) tryTypes.push(String(st));
+      });
+
+      const fetchDir = async (dirStr, st) => {
         try {
-          const res = await fetch(`${KMB_API}/route/${encodeURIComponent(r)}/${dirStr}/1`);
+          const res = await fetch(`${KMB_API}/route/${encodeURIComponent(r)}/${dirStr}/${encodeURIComponent(st)}`);
           if (!res.ok) return null;
           const json = await res.json();
           const d = json?.data;
@@ -2275,10 +2589,41 @@
           return null;
         }
       };
-      const [outbound, inbound] = await Promise.all([fetchDir('outbound'), fetchDir('inbound')]);
-      const meta = { outbound, inbound };
-      if (outbound || inbound) liveKmbMetaCache[r] = meta;
-      return meta;
+
+      for (const st of tryTypes) {
+        const cacheKey = `${r}:${st}`;
+        if (liveKmbMetaCache[cacheKey]) return liveKmbMetaCache[cacheKey];
+        if (st === '1' && liveKmbMetaCache[r]) return { ...liveKmbMetaCache[r], serviceType: '1' };
+
+        const [outbound, inbound] = await Promise.all([fetchDir('outbound', st), fetchDir('inbound', st)]);
+        if (outbound || inbound) {
+          const meta = { outbound, inbound, serviceType: st };
+          liveKmbMetaCache[cacheKey] = meta;
+          if (st === '1') liveKmbMetaCache[r] = meta;
+          return meta;
+        }
+        // Only try fallback service_type '2' when we don't already know it's not a KMB route from directory
+        if (st === '1' && state.busAllRoutes.loadedKmb && !state.busAllRoutes.KMB[r]) {
+          break;
+        }
+      }
+      return { outbound: null, inbound: null, serviceType: preferredServiceType || '1' };
+    }
+
+    async function fetchCtbRouteMeta(route) {
+      const r = route.trim().toUpperCase();
+      if (liveCtbMetaCache[r]) return liveCtbMetaCache[r];
+      try {
+        const res = await fetch(`${CTB_API}/route/CTB/${encodeURIComponent(r)}`);
+        if (!res.ok) return null;
+        const json = await res.json();
+        const info = json?.data;
+        if (info && info.route) {
+          liveCtbMetaCache[r] = info;
+          return info;
+        }
+      } catch {}
+      return null;
     }
 
     async function fetchKmbStopName(stopId) {
@@ -2306,15 +2651,16 @@
       return { name: stopId, en: '' };
     }
 
-    // Authoritative per-stop KMB ETA call: GET /v1/transport/kmb/eta/{stop_id}/{route}/1
+    // Authoritative per-stop KMB ETA call: GET /v1/transport/kmb/eta/{stop_id}/{route}/{service_type}
     // Per KMB spec, this returns up to 3 real ETAs per direction including shared service_type branches
     async function fetchLiveKmbStopEta(bus, dir, stop) {
       if (!stop || !stop.stopId) return null;
       const cacheKey = `${bus.id}:${dir}`;
       const dirCode = dir === 0 ? 'O' : 'I';
       const r = encodeURIComponent(bus.route.toUpperCase());
+      const st = encodeURIComponent(bus.serviceType || '1');
       try {
-        const res = await fetch(`${KMB_API}/eta/${encodeURIComponent(stop.stopId)}/${r}/1`);
+        const res = await fetch(`${KMB_API}/eta/${encodeURIComponent(stop.stopId)}/${r}/${st}`);
         if (!res.ok) return null;
         const json = await res.json();
         const rows = (json?.data || [])
@@ -2370,7 +2716,9 @@
 
       try {
         // 1. Official route metadata (exact orig_tc / dest_tc per direction!)
-        const meta = await fetchKmbRouteMeta(bus.route);
+        const meta = await fetchKmbRouteMeta(bus.route, bus.serviceType);
+        const st = encodeURIComponent(meta.serviceType || bus.serviceType || '1');
+        if (meta.serviceType) bus.serviceType = meta.serviceType;
         const dirMeta = dir === 0 ? meta.outbound : meta.inbound;
         const otherMeta = dir === 0 ? meta.inbound : meta.outbound;
         if (!dirMeta && !otherMeta) {
@@ -2383,7 +2731,7 @@
         // 2. Official stop list (only fetched once per route+direction)
         let stops = liveBusRouteCache[cacheKey].stops;
         if (!stops) {
-          const rsRes = await fetch(`${KMB_API}/route-stop/${r}/${dirStr}/1`);
+          const rsRes = await fetch(`${KMB_API}/route-stop/${r}/${dirStr}/${st}`);
           if (!rsRes.ok) throw new Error(`無法載入九巴站點 (HTTP ${rsRes.status})`);
           const rsJson = await rsRes.json();
           const rawStops = (rsJson?.data || []).sort((a, b) => Number(a.seq) - Number(b.seq));
@@ -2399,12 +2747,14 @@
             stopId: rs.stop,
             name: names[idx].name,
             en: names[idx].en,
+            lat: names[idx].lat ?? null,
+            lng: names[idx].lng ?? null,
             mtr: inferNearbyMtr(names[idx].name)
           }));
         }
 
         // 3. Official live route-eta for ALL stops of this route in ONE request
-        const etaRes = await fetch(`${KMB_API}/route-eta/${r}/1`);
+        const etaRes = await fetch(`${KMB_API}/route-eta/${r}/${st}`);
         if (!etaRes.ok) throw new Error(`無法載入九巴實時班次 (HTTP ${etaRes.status})`);
         const etaJson = await etaRes.json();
 
@@ -2443,7 +2793,7 @@
           sourceLabel: 'data.etabus.gov.hk（九巴／龍運官方實時）'
         };
 
-        // Also update the expanded stop directly via /eta/{stop_id}/{route}/1 for maximum accuracy
+        // Also update the expanded stop directly via /eta/{stop_id}/{route}/{st} for maximum accuracy
         const expandedStop = stops.find(s => s.id === state.expandedBusStopId);
         if (expandedStop) {
           await fetchLiveKmbStopEta(bus, dir, expandedStop);
@@ -2541,14 +2891,7 @@
 
       try {
         // 1. Official Citybus route info
-        if (!liveCtbMetaCache[bus.route]) {
-          const rRes = await fetch(`${CTB_API}/route/CTB/${r}`);
-          if (rRes.ok) {
-            const rJson = await rRes.json();
-            if (rJson?.data?.route) liveCtbMetaCache[bus.route] = rJson.data;
-          }
-        }
-        const meta = liveCtbMetaCache[bus.route];
+        const meta = await fetchCtbRouteMeta(bus.route);
         const origTc = meta ? (dir === 0 ? meta.orig_tc : meta.dest_tc) : (dir === 0 ? bus.orig : bus.dest);
         const destTc = meta ? (dir === 0 ? meta.dest_tc : meta.orig_tc) : (dir === 0 ? bus.dest : bus.orig);
 
@@ -2570,6 +2913,8 @@
             stopId: rs.stop,
             name: names[idx].name,
             en: names[idx].en,
+            lat: names[idx].lat ?? null,
+            lng: names[idx].lng ?? null,
             mtr: inferNearbyMtr(names[idx].name)
           }));
           liveBusRouteCache[cacheKey].stops = stops;
@@ -2602,17 +2947,40 @@
     async function ensureLiveBusRoute(bus, dir, forceRefresh = false) {
       if (!bus) return null;
       let result = null;
+      let resolvedDir = dir;
       if (bus.operator === 'CTB') {
         result = await hydrateLiveCtbRoute(bus, dir, forceRefresh);
+        // Handle inbound-only Citybus routes seamlessly when dir === 0 has no stops
+        if (!result && dir === 0) {
+          const alt = await hydrateLiveCtbRoute(bus, 1, forceRefresh);
+          if (alt && alt.stops && alt.stops.length > 0) {
+            alt.hasReverse = false;
+            result = alt;
+            resolvedDir = 1;
+            if (state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === 0) {
+              state.busDirection = 1;
+            }
+          }
+        }
       } else {
-        // KMB, LWB, and Joint Cross-Harbour routes all query data.etabus.gov.hk directly!
+        // KMB, LWB, and Joint Cross-Harbour routes query data.etabus.gov.hk directly
         result = await hydrateLiveKmbRoute(bus, dir, forceRefresh);
+        if (!result && dir === 0) {
+          const alt = await hydrateLiveKmbRoute(bus, 1, forceRefresh);
+          if (alt && alt.stops && alt.stops.length > 0) {
+            result = alt;
+            resolvedDir = 1;
+            if (state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === 0) {
+              state.busDirection = 1;
+            }
+          }
+        }
         if (!result && bus.operator === 'XHT') {
           result = await hydrateLiveCtbRoute(bus, dir, forceRefresh);
         }
       }
-      if (state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === dir) {
-        const stops = getActiveBusStops(bus, dir);
+      if (state.activeTab === 'bus' && state.selectedBusId === bus.id && state.busDirection === resolvedDir) {
+        const stops = getActiveBusStops(bus, resolvedDir);
         if (!state.expandedBusStopId || !stops.some(s => s.id === state.expandedBusStopId)) {
           state.expandedBusStopId = stops[0]?.id || null;
         }
@@ -2633,9 +3001,11 @@
         const r = encodeURIComponent(item.route.toUpperCase());
         const key = `${item.busId}:${item.dir}:${item.stopId}`;
         try {
+          const bus = BUS_ROUTES.find(b => b.id === item.busId);
+          const st = encodeURIComponent(bus?.serviceType || '1');
           const url = item.operator === 'CTB'
             ? `${CTB_API}/eta/CTB/${encodeURIComponent(item.stopId)}/${r}`
-            : `${KMB_API}/eta/${encodeURIComponent(item.stopId)}/${r}/1`;
+            : `${KMB_API}/eta/${encodeURIComponent(item.stopId)}/${r}/${st}`;
           const res = await fetch(url);
           if (!res.ok) return;
           const json = await res.json();
@@ -2663,61 +3033,130 @@
       if (state.activeTab === 'bus') renderSavedStops();
     }
 
-    // Dynamic real-time search for ANY KMB/LWB (data.etabus.gov.hk) or Citybus route in Hong Kong
-    async function fetchLiveAnyBusRoute(routeNum) {
-      const r = routeNum.trim().toUpperCase();
+    // Dynamic real-time search across BOTH KMB/LWB (data.etabus.gov.hk) AND Citybus (rt.data.gov.hk) in parallel!
+    // Never short-circuits on a preset or single operator so routes shared by 2 companies are BOTH discovered.
+    async function fetchLiveAnyBusRoute(routeNum, options = {}) {
+      const r = String(routeNum || '').trim().toUpperCase();
       if (!r) return null;
+      const preferredOp = options.preferredOperator ? getBusOperatorGroup(options.preferredOperator) : null;
 
-      // If route already exists in BUS_ROUTES, use it and hydrate live immediately
-      const preset = BUS_ROUTES.find(b => b.route.toUpperCase() === r);
-      if (preset) {
-        await ensureLiveBusRoute(preset, 0, true);
-        return { bus: preset, dir: 0 };
-      }
-
-      // 1. Query data.etabus.gov.hk (covers ALL KMB + LWB routes!)
-      const kmbMeta = await fetchKmbRouteMeta(r);
-      if (kmbMeta.outbound || kmbMeta.inbound) {
-        const primary = kmbMeta.outbound || kmbMeta.inbound;
-        const startDir = kmbMeta.outbound ? 0 : 1;
-        const newBus = {
-          id: `KMB-LIVE-${r}`, route: r, operator: 'KMB', opLabel: '九巴／龍運', category: 'KMB',
-          color: '#E31D1A', fare: 0, freqPeak: 0, freqOff: 0, hours: 'data.etabus.gov.hk 官方實時',
-          orig: primary.orig_tc || '', dest: primary.dest_tc || '', stops: []
-        };
-        BUS_ROUTES.unshift(newBus);
-        await hydrateLiveKmbRoute(newBus, startDir, true);
-        const loaded = liveBusRouteCache[`${newBus.id}:${startDir}`];
-        if (loaded && loaded.stops && loaded.stops.length > 0) {
-          newBus.stops = loaded.stops;
-          return { bus: newBus, dir: startDir };
+      const resolveKmbSide = async () => {
+        const existing = BUS_ROUTES.find(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === 'KMB');
+        if (existing) {
+          return { opGroup: 'KMB', bus: existing, dir: 0, existed: true, isPreset: !existing.id.includes('-LIVE-') };
         }
+        const kmbMeta = await fetchKmbRouteMeta(r);
+        if (kmbMeta && (kmbMeta.outbound || kmbMeta.inbound)) {
+          const primary = kmbMeta.outbound || kmbMeta.inbound;
+          const startDir = kmbMeta.outbound ? 0 : 1;
+          const bus = ensureBusEntryInRoutes('KMB', r, {
+            orig: primary.orig_tc || primary.orig_en || '',
+            dest: primary.dest_tc || primary.dest_en || '',
+            serviceType: kmbMeta.serviceType || '1'
+          });
+          // Also cache into busAllRoutes so switcher & list immediately know KMB runs this route
+          if (!state.busAllRoutes.KMB[r]) {
+            state.busAllRoutes.KMB[r] = {
+              route: r, orig: bus.orig, dest: bus.dest,
+              serviceType: bus.serviceType || '1',
+              hasOut: !!kmbMeta.outbound, hasIn: !!kmbMeta.inbound,
+              origEn: primary.orig_en || '', destEn: primary.dest_en || ''
+            };
+          }
+          return { opGroup: 'KMB', bus, dir: startDir, existed: false, isPreset: false };
+        }
+        return null;
+      };
+
+      const resolveCtbSide = async () => {
+        const existing = BUS_ROUTES.find(b => b.route.toUpperCase() === r && getBusOperatorGroup(b) === 'CTB');
+        if (existing) {
+          return { opGroup: 'CTB', bus: existing, dir: 0, existed: true, isPreset: !existing.id.includes('-LIVE-') };
+        }
+        const ctbInfo = await fetchCtbRouteMeta(r);
+        if (ctbInfo && ctbInfo.route) {
+          const bus = ensureBusEntryInRoutes('CTB', r, {
+            orig: ctbInfo.orig_tc || ctbInfo.orig_en || '',
+            dest: ctbInfo.dest_tc || ctbInfo.dest_en || ''
+          });
+          if (!state.busAllRoutes.CTB[r]) {
+            state.busAllRoutes.CTB[r] = {
+              route: r, orig: bus.orig, dest: bus.dest,
+              origEn: ctbInfo.orig_en || '', destEn: ctbInfo.dest_en || ''
+            };
+          }
+          return { opGroup: 'CTB', bus, dir: 0, existed: false, isPreset: false };
+        }
+        return null;
+      };
+
+      // Always query BOTH KMB and Citybus simultaneously!
+      const [kmbFound, ctbFound] = await Promise.all([resolveKmbSide(), resolveCtbSide()]);
+      const candidates = [kmbFound, ctbFound].filter(Boolean);
+      if (candidates.length === 0) return null;
+
+      // Update opLabel clarity when both companies run the same joint cross-harbour route
+      if (candidates.length === 2 && isLikelyJointBusRoute(r, candidates[0].bus, candidates[1].bus)) {
+        candidates.forEach(c => {
+          if (c.bus.id.includes('-LIVE-')) {
+            c.bus.opLabel = c.opGroup === 'CTB' ? '城巴（聯營）' : '九巴（聯營）';
+          }
+        });
       }
 
-      // 2. Fallback: Citybus rt.data.gov.hk
-      try {
-        const infoRes = await fetch(`${CTB_API}/route/CTB/${encodeURIComponent(r)}`);
-        if (infoRes.ok) {
-          const infoJson = await infoRes.json();
-          const info = infoJson?.data;
-          if (info && info.route) {
-            const newBus = {
-              id: `CTB-LIVE-${r}`, route: r, operator: 'CTB', opLabel: '城巴', category: 'CTB',
-              color: '#F5B800', fare: 0, freqPeak: 0, freqOff: 0, hours: 'rt.data.gov.hk 官方實時',
-              orig: info.orig_tc || '', dest: info.dest_tc || '', stops: []
-            };
-            BUS_ROUTES.unshift(newBus);
-            await hydrateLiveCtbRoute(newBus, 0, true);
-            const loaded = liveBusRouteCache[`${newBus.id}:0`];
-            if (loaded && loaded.stops && loaded.stops.length > 0) {
-              newBus.stops = loaded.stops;
-              return { bus: newBus, dir: 0 };
+      // Rank candidates: preferredOperator wins, then existing preset, then KMB before CTB
+      candidates.sort((a, b) => {
+        if (preferredOp) {
+          const ap = a.opGroup === preferredOp ? 0 : 1;
+          const bp = b.opGroup === preferredOp ? 0 : 1;
+          if (ap !== bp) return ap - bp;
+        }
+        const aPre = a.isPreset ? 0 : 1;
+        const bPre = b.isPreset ? 0 : 1;
+        if (aPre !== bPre) return aPre - bPre;
+        return a.opGroup === 'KMB' ? -1 : 1;
+      });
+
+      const hydrateCandidate = async (cand) => {
+        const tryDirs = cand.dir === 1 ? [1, 0] : [0, 1];
+        for (const d of tryDirs) {
+          const loaded = cand.opGroup === 'CTB'
+            ? await hydrateLiveCtbRoute(cand.bus, d, true)
+            : await hydrateLiveKmbRoute(cand.bus, d, true);
+          if (loaded && Array.isArray(loaded.stops) && loaded.stops.length > 0) {
+            if (cand.bus.stops.length === 0) cand.bus.stops = loaded.stops;
+            if (d === 1 && tryDirs[0] === 0 && cand.opGroup === 'CTB') {
+              loaded.hasReverse = false;
             }
+            cand.dir = d;
+            return true;
           }
         }
-      } catch {}
+        return false;
+      };
 
-      return null;
+      // Hydrate primary first; if a freshly-created candidate has 0 stops in both directions, clean it up & fallback
+      let chosen = null;
+      const validMatches = [];
+      for (const cand of candidates) {
+        if (!chosen) {
+          const ok = await hydrateCandidate(cand);
+          if (ok || cand.existed) {
+            chosen = cand;
+            validMatches.push(cand);
+          } else {
+            // Remove phantom live entry if official API returned metadata without any active stops
+            const idx = BUS_ROUTES.findIndex(b => b.id === cand.bus.id);
+            if (idx >= 0) BUS_ROUTES.splice(idx, 1);
+          }
+        } else {
+          // Keep the secondary operator registered in BUS_ROUTES so it appears immediately in sidebar & switcher
+          validMatches.push(cand);
+        }
+      }
+
+      if (!chosen) return null;
+      return { bus: chosen.bus, dir: chosen.dir, matches: validMatches };
     }
 
     // =========================================================================
@@ -3073,6 +3512,7 @@
         clearTimeout(t);
         if (res.ok) {
           markApiConnected(true);
+          fetchAllBusRouteDirectories();
           fetchGmbAllRoutes();
           const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
           if (state.activeTab === 'bus' && bus) {
@@ -4968,7 +5408,7 @@
           const route = btn.dataset.busRoute;
           if (!route) return;
           switchTab('bus');
-          await handleLiveBusRouteSearch(route);
+          await handleLiveBusRouteSearch(route, { syncInput: true });
         });
       });
 
@@ -5473,10 +5913,11 @@
         }
 
         const stopInfo = parseBusStopNumberInfo({ name: item.stopName, stopId: item.stopId, seq: item.seq }, item.operator);
+        const savedOpName = item.operator === 'CTB' ? '城巴' : '九巴';
 
         return `
           <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 cursor-pointer hover:border-[var(--primary)] transition-colors saved-stop-card"
-            data-busid="${item.busId}" data-route="${item.route}" data-dir="${item.dir}" data-stopid="${item.stopId || ''}">
+            data-busid="${item.busId}" data-operator="${item.operator || ''}" data-route="${item.route}" data-dir="${item.dir}" data-stopid="${item.stopId || ''}">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 min-w-0">
                 <span class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0" style="background:${badgeColor};color:${textColor}">${item.route}</span>
@@ -5484,7 +5925,7 @@
                 ${renderBusStopCodeBadge(stopInfo, 'xs')}
                 ${liveSaved?.status === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0" title="官方實時"></span>' : ''}
               </div>
-              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${item.seq ? `第 ${item.seq} 站・` : ''}往 ${escapeHtml(item.destName)}</div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${savedOpName}・${item.seq ? `第 ${item.seq} 站・` : ''}往 ${escapeHtml(item.destName)}</div>
             </div>
             <div class="text-right shrink-0 flex items-center gap-2">
               <div>
@@ -5502,7 +5943,9 @@
           if (e.target.closest('.rm-saved-btn')) return;
           let bus = BUS_ROUTES.find(b => b.id === card.dataset.busid);
           if (!bus && card.dataset.route) {
-            const res = await fetchLiveAnyBusRoute(card.dataset.route);
+            const res = await fetchLiveAnyBusRoute(card.dataset.route, {
+              preferredOperator: card.dataset.operator || null
+            });
             bus = res?.bus;
           }
           if (!bus) return;
@@ -5529,28 +5972,60 @@
       });
     }
 
-    async function handleLiveBusRouteSearch(rawQuery) {
-      const cleanRoute = (rawQuery || '').trim().toUpperCase();
-      if (!cleanRoute) return;
+    function openOrCreateBusRoute(opGroup, route, meta = {}) {
+      const bus = ensureBusEntryInRoutes(opGroup, route, meta);
+      if (!bus) return null;
+      state.selectedBusId = bus.id;
+      state.busDirection = 0;
+      state.busStopFilter = '';
+      if (!busMatchesOpFilter(bus, state.busOpFilter)) {
+        state.busOpFilter = 'ALL';
+        syncBusOpFilterPills();
+      }
+      state.expandedBusStopId = getActiveBusStops(bus, 0)[0]?.id || null;
+      renderBusList();
+      renderBusDetail(false, true);
+      openBusDetailMobile();
+      return bus;
+    }
+
+    async function handleLiveBusRouteSearch(rawQuery, options = {}) {
+      const parsed = parseBusSearchQuery(rawQuery);
+      const targetRoute = parsed.routeQuery || parsed.raw.toUpperCase();
+      if (!targetRoute) return;
+      const preferredOp = options.preferredOperator || parsed.opHint ||
+        ((state.busOpFilter === 'KMB' || state.busOpFilter === 'CTB') ? state.busOpFilter : null);
+
+      if (options.syncInput) {
+        const busSearch = document.getElementById('bus-search');
+        const busClear = document.getElementById('bus-search-clear');
+        state.busSearchQuery = parsed.raw;
+        if (busSearch) busSearch.value = parsed.raw;
+        if (busClear) busClear.classList.toggle('hidden', !parsed.raw);
+      }
+
       const btn = document.getElementById('btn-bus-live-lookup');
       const prevText = btn ? btn.textContent : '查實時';
       if (btn) { btn.disabled = true; btn.textContent = '查詢中...'; }
       try {
-        const res = await fetchLiveAnyBusRoute(cleanRoute);
+        const res = await fetchLiveAnyBusRoute(targetRoute, { preferredOperator: preferredOp });
         if (res && res.bus) {
           state.selectedBusId = res.bus.id;
           state.busDirection = res.dir;
           state.busStopFilter = '';
           const stops = getActiveBusStops(res.bus, res.dir);
           state.expandedBusStopId = stops[0]?.id || null;
-          state.busOpFilter = 'ALL';
+          if (!busMatchesOpFilter(res.bus, state.busOpFilter)) {
+            state.busOpFilter = 'ALL';
+            syncBusOpFilterPills();
+          }
           renderBusList();
-          renderBusDetail(true);
+          renderBusDetail(true, true);
           openBusDetailMobile();
         } else {
           const list = document.getElementById('bus-route-list');
           if (list) {
-            list.innerHTML = `<div class="p-6 text-center text-sm text-[var(--error)]">data.etabus.gov.hk / 城巴 API 找不到「${escapeHtml(cleanRoute)}」線，請確認路線號碼（例如 1A、2、5C、40X、968）</div>`;
+            list.innerHTML = `<div class="p-6 text-center text-sm text-[var(--error)]">九巴（data.etabus.gov.hk）及城巴（rt.data.gov.hk）均找不到「${escapeHtml(targetRoute)}」線，請確認路線號碼（例如 1A、2、6、15、40X、101、968）</div>`;
           }
         }
       } finally {
@@ -5560,10 +6035,14 @@
 
     function renderBusList() {
       const list = document.getElementById('bus-route-list');
-      const q = state.busSearchQuery.trim().toLowerCase();
+      if (!list) return;
+      const parsed = parseBusSearchQuery(state.busSearchQuery);
+      const q = parsed.textQuery;
+      const qUpper = q.toUpperCase();
+      const effectiveOpFilter = parsed.opHint || state.busOpFilter;
 
       const stopMatchesQuery = (b, s) => {
-        if (!s) return false;
+        if (!s || !q) return false;
         if ((s.name || '').toLowerCase().includes(q)) return true;
         if ((s.en || '').toLowerCase().includes(q)) return true;
         if ((s.stopId || '').toLowerCase().includes(q)) return true;
@@ -5571,58 +6050,186 @@
         return !!(info.poleCode && info.poleCode.toLowerCase().includes(q));
       };
 
-      const filtered = BUS_ROUTES.filter(b => {
-        if (state.busOpFilter !== 'ALL' && b.category !== state.busOpFilter) return false;
-        if (!q) return true;
-        if (b.route.toLowerCase().includes(q)) return true;
-        if (b.orig.toLowerCase().includes(q) || b.dest.toLowerCase().includes(q)) return true;
-        if ((b.stops || []).some(s => stopMatchesQuery(b, s))) return true;
-        const cached0 = liveBusRouteCache[`${b.id}:0`]?.stops || [];
-        const cached1 = liveBusRouteCache[`${b.id}:1`]?.stops || [];
-        return cached0.some(s => stopMatchesQuery(b, s)) || cached1.some(s => stopMatchesQuery(b, s));
+      const seen = new Set();
+      const entries = [];
+
+      // 1. Preset & already-hydrated BUS_ROUTES entries
+      BUS_ROUTES.forEach(b => {
+        const opGroup = getBusOperatorGroup(b);
+        const rUpper = b.route.toUpperCase();
+        const key = `${opGroup}:${rUpper}`;
+        if (seen.has(key)) return;
+        if (!busMatchesOpFilter(b, effectiveOpFilter)) return;
+
+        let matchTier = 4;
+        if (!q) {
+          matchTier = 0;
+        } else if (rUpper === qUpper) {
+          matchTier = 0;
+        } else if (rUpper.startsWith(qUpper)) {
+          matchTier = 1;
+        } else if (rUpper.includes(qUpper)) {
+          matchTier = 2;
+        } else {
+          const ep = getActiveBusEndpoints(b, 0);
+          const epMatch = (ep.orig || '').toLowerCase().includes(q) ||
+            (ep.dest || '').toLowerCase().includes(q) ||
+            (b.orig || '').toLowerCase().includes(q) ||
+            (b.dest || '').toLowerCase().includes(q);
+          const stopMatch = (b.stops || []).some(s => stopMatchesQuery(b, s)) ||
+            (liveBusRouteCache[`${b.id}:0`]?.stops || []).some(s => stopMatchesQuery(b, s)) ||
+            (liveBusRouteCache[`${b.id}:1`]?.stops || []).some(s => stopMatchesQuery(b, s));
+          if (epMatch || stopMatch) matchTier = 3;
+          else return;
+        }
+
+        seen.add(key);
+        const ep = getActiveBusEndpoints(b, 0);
+        entries.push({
+          isDirectoryOnly: false,
+          bus: b,
+          busId: b.id,
+          opGroup,
+          route: rUpper,
+          orig: ep.orig,
+          dest: ep.dest,
+          color: b.color,
+          opLabel: b.opLabel,
+          category: b.category,
+          fare: b.fare || 0,
+          serviceType: b.serviceType || '1',
+          matchTier
+        });
       });
 
-      if (filtered.length === 0) {
-        const cleanRoute = state.busSearchQuery.trim().toUpperCase();
-        const looksLikeRoute = /^[A-Z0-9]{1,6}$/.test(cleanRoute);
+      // 2. Merge full official KMB/LWB & Citybus route directories whenever user searches (or specifies a company hint)
+      if (parsed.raw) {
+        ['KMB', 'CTB'].forEach(opGroup => {
+          const dirMap = state.busAllRoutes[opGroup] || {};
+          Object.keys(dirMap).forEach(rUpper => {
+            const key = `${opGroup}:${rUpper}`;
+            if (seen.has(key)) return;
+            const d = dirMap[rUpper];
+            const cat = inferBusCategory(rUpper, opGroup);
+            if (!busMatchesOpFilter({ opGroup, route: rUpper, category: cat }, effectiveOpFilter)) return;
+
+            let matchTier = 4;
+            if (!q) {
+              // User typed only a company name (e.g. "城巴" or "九巴")
+              matchTier = 2;
+            } else if (rUpper === qUpper) {
+              matchTier = 0;
+            } else if (rUpper.startsWith(qUpper)) {
+              matchTier = 1;
+            } else if (rUpper.includes(qUpper)) {
+              matchTier = 2;
+            } else if (
+              (d.orig || '').toLowerCase().includes(q) ||
+              (d.dest || '').toLowerCase().includes(q) ||
+              (d.origEn || '').toLowerCase().includes(q) ||
+              (d.destEn || '').toLowerCase().includes(q)
+            ) {
+              matchTier = 3;
+            } else {
+              return;
+            }
+
+            seen.add(key);
+            entries.push({
+              isDirectoryOnly: true,
+              bus: null,
+              busId: `${opGroup}-LIVE-${rUpper}`,
+              opGroup,
+              route: rUpper,
+              orig: d.orig,
+              dest: d.dest,
+              color: opGroup === 'CTB'
+                ? (cat === 'AIR' ? '#007A87' : '#F5B800')
+                : (cat === 'XHT' ? '#C8102E' : '#E31D1A'),
+              opLabel: opGroup === 'CTB'
+                ? (cat === 'AIR' ? '城巴機場' : '城巴')
+                : (cat === 'AIR' ? '龍運機場' : '九巴／龍運'),
+              category: cat,
+              fare: 0,
+              serviceType: d.serviceType || '1',
+              matchTier
+            });
+          });
+        });
+
+        // Sort exact route matches first, grouping both companies of the same route number side by side
+        entries.sort((a, b) => {
+          if (a.matchTier !== b.matchTier) return a.matchTier - b.matchTier;
+          const na = parseInt(a.route, 10);
+          const nb = parseInt(b.route, 10);
+          if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+          if (a.route !== b.route) return a.route.localeCompare(b.route);
+          return a.opGroup === 'KMB' ? -1 : 1;
+        });
+      }
+
+      const displayEntries = parsed.raw ? entries.slice(0, 60) : entries;
+      const sameOptsForQuery = parsed.routeQuery ? getSameNumberBusOptions(parsed.routeQuery) : [];
+      const needDualLivePrompt = !!(
+        parsed.routeQuery &&
+        (sameOptsForQuery.length < 2 || !state.busAllRoutes.loadedKmb || !state.busAllRoutes.loadedCtb)
+      );
+
+      if (displayEntries.length === 0) {
+        const cleanRoute = parsed.routeQuery || parsed.raw.toUpperCase();
+        const looksLikeRoute = !!parsed.routeQuery;
         list.innerHTML = `
           <div class="p-6 text-center space-y-3">
-            <div class="text-sm text-[var(--muted-foreground)]">常用清單沒有「${escapeHtml(state.busSearchQuery)}」</div>
+            <div class="text-sm text-[var(--muted-foreground)]">清單暫時沒有「${escapeHtml(state.busSearchQuery)}」</div>
             ${looksLikeRoute ? `
               <button id="btn-fetch-bus-live" type="button"
                 class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
-                向 data.etabus.gov.hk 查詢「${escapeHtml(cleanRoute)}」線實時班次 →
+                同時向九巴及城巴官方 API 查詢「${escapeHtml(cleanRoute)}」線 →
               </button>
-            ` : '<div class="text-xs text-[var(--muted-foreground)]">輸入任何九巴／龍運／城巴路線號碼（如 2、2A、5C、40X、87D、A31）按「查實時」即時查詢</div>'}
+            ` : '<div class="text-xs text-[var(--muted-foreground)]">輸入任何九巴／龍運／城巴路線號碼（如 1、2、6、15、101、城巴 6、九巴 2X）按「查實時」即時查詢</div>'}
           </div>
         `;
         const liveBtn = document.getElementById('btn-fetch-bus-live');
         if (liveBtn) {
-          liveBtn.addEventListener('click', () => handleLiveBusRouteSearch(cleanRoute));
+          liveBtn.addEventListener('click', () => handleLiveBusRouteSearch(parsed.raw));
         }
         return;
       }
 
-      list.innerHTML = filtered.map(b => {
-        const active = b.id === state.selectedBusId;
-        const textColor = b.color === '#F5B800' ? '#111111' : '#FFFFFF';
-        const ep = getActiveBusEndpoints(b, 0);
+      const kmbDirCount = Object.keys(state.busAllRoutes.KMB).length;
+      const ctbDirCount = Object.keys(state.busAllRoutes.CTB).length;
+
+      const rowsHtml = displayEntries.map(item => {
+        const active = item.busId === state.selectedBusId;
+        const textColor = item.color === '#F5B800' ? '#111111' : '#FFFFFF';
+        const sameOpts = getSameNumberBusOptions(item.route);
+        const isDual = sameOpts.length > 1;
+        const isJoint = isDual && sameOpts[0].isJoint;
+        const companyTag = item.opGroup === 'CTB'
+          ? (isJoint ? '城巴・聯營' : item.opLabel)
+          : (isJoint ? '九巴・聯營' : (item.opLabel === '隧巴' ? '九巴・聯營' : item.opLabel));
+        const dualChip = isDual
+          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] shrink-0">${isJoint ? '聯營雙公司' : '同號2公司'}</span>`
+          : '';
+
         return `
-          <button type="button" data-busid="${b.id}"
-            class="w-full px-3.5 py-3 text-left flex items-center justify-between gap-3 transition-colors ${active ? 'bg-[var(--accent)]' : 'hover:bg-[var(--content)]'}">
+          <button type="button" data-busid="${escapeHtml(item.busId)}" data-op="${item.opGroup}" data-route="${escapeHtml(item.route)}"
+            data-orig="${escapeHtml(item.orig)}" data-dest="${escapeHtml(item.dest)}" data-st="${escapeHtml(item.serviceType)}"
+            class="bus-list-item w-full px-3.5 py-3 text-left flex items-center justify-between gap-3 transition-colors ${active ? 'bg-[var(--accent)]' : 'hover:bg-[var(--content)]'}">
             <div class="flex items-center gap-3 min-w-0">
-              <div class="w-14 py-1 rounded-md text-center font-bold text-sm tabular-nums shrink-0" style="background:${b.color};color:${textColor}">
-                ${b.route}
+              <div class="w-14 py-1 rounded-md text-center font-bold text-sm tabular-nums shrink-0" style="background:${item.color};color:${textColor}">
+                ${escapeHtml(item.route)}
               </div>
               <div class="min-w-0">
                 <div class="text-sm font-semibold text-[var(--foreground)] truncate">
-                  ${ep.orig} ⇄ ${ep.dest}
+                  ${escapeHtml(item.orig || '起點')} ⇄ ${escapeHtml(item.dest || '終點')}
                 </div>
-                <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-2 mt-0.5">
-                  <span>${b.opLabel}</span>
+                <div class="text-xs text-[var(--muted-foreground)] flex items-center flex-wrap gap-1.5 mt-0.5">
+                  <span class="font-medium text-[var(--foreground)]">${escapeHtml(companyTag)}</span>
+                  ${dualChip}
                   <span>・</span>
-                  <span>${b.operator === 'CTB' ? '城巴官方實時' : 'data.etabus.gov.hk'}</span>
-                  ${b.fare > 0 ? `<span>・</span><span class="tabular-nums">$${b.fare.toFixed(1)}</span>` : ''}
+                  <span>${item.opGroup === 'CTB' ? '城巴官方實時' : 'data.etabus.gov.hk'}</span>
+                  ${item.fare > 0 ? `<span>・</span><span class="tabular-nums">$${item.fare.toFixed(1)}</span>` : ''}
                 </div>
               </div>
             </div>
@@ -5631,16 +6238,46 @@
         `;
       }).join('');
 
-      list.querySelectorAll('button[data-busid]').forEach(btn => {
+      const footerPromptHtml = needDualLivePrompt ? `
+        <div class="p-3 bg-[var(--content)] flex items-center justify-between gap-2">
+          <span class="text-xs text-[var(--muted-foreground)]">找不到另一間巴士公司的「${escapeHtml(parsed.routeQuery)}」線？</span>
+          <button id="btn-fetch-bus-live" type="button"
+            class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">
+            同步查九巴＋城巴 →
+          </button>
+        </div>
+      ` : (!parsed.raw && (kmbDirCount > 0 || ctbDirCount > 0) ? `
+        <div class="px-3.5 py-2.5 bg-[var(--content)] text-xs text-[var(--muted-foreground)] flex items-center justify-between gap-2">
+          <span>已同步全港九巴／龍運（${kmbDirCount} 條）及城巴（${ctbDirCount} 條）目錄</span>
+          <span class="shrink-0">直接輸入號碼搜尋</span>
+        </div>
+      ` : '');
+
+      list.innerHTML = rowsHtml + footerPromptHtml;
+
+      const liveBtn = document.getElementById('btn-fetch-bus-live');
+      if (liveBtn) {
+        liveBtn.addEventListener('click', () => handleLiveBusRouteSearch(parsed.raw));
+      }
+
+      list.querySelectorAll('button.bus-list-item').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.selectedBusId = btn.dataset.busid;
-          state.busDirection = 0;
-          state.busStopFilter = '';
-          const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
-          state.expandedBusStopId = getActiveBusStops(bus, 0)[0]?.id || null;
-          renderBusList();
-          renderBusDetail();
-          openBusDetailMobile();
+          const existing = BUS_ROUTES.find(b => b.id === btn.dataset.busid);
+          if (existing) {
+            state.selectedBusId = existing.id;
+            state.busDirection = 0;
+            state.busStopFilter = '';
+            state.expandedBusStopId = getActiveBusStops(existing, 0)[0]?.id || null;
+            renderBusList();
+            renderBusDetail(false, true);
+            openBusDetailMobile();
+          } else {
+            openOrCreateBusRoute(btn.dataset.op, btn.dataset.route, {
+              orig: btn.dataset.orig,
+              dest: btn.dataset.dest,
+              serviceType: btn.dataset.st || '1'
+            });
+          }
         });
       });
     }
@@ -5658,13 +6295,16 @@
       const prevScrollEl = document.getElementById('bus-stops-scroll');
       const savedScrollTop = (!resetScroll && prevScrollEl) ? prevScrollEl.scrollTop : 0;
       const prevFilterEl = document.getElementById('bus-stop-filter');
-      const filterWasFocused = document.activeElement === prevFilterEl;
+      const filterWasFocused = !!(prevFilterEl && document.activeElement === prevFilterEl);
       const filterSelStart = filterWasFocused ? prevFilterEl.selectionStart : null;
       const filterSelEnd = filterWasFocused ? prevFilterEl.selectionEnd : null;
 
       const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId) || BUS_ROUTES[0];
       const cacheKey = `${bus.id}:${state.busDirection}`;
       const liveMeta = liveBusRouteCache[cacheKey];
+      const currentOpGroup = getBusOperatorGroup(bus);
+      const sameNumOpts = getSameNumberBusOptions(bus.route);
+      const siblingOp = sameNumOpts.find(o => o.opGroup !== currentOpGroup) || null;
 
       // Always fetch fresh official stops & ETAs directly from data.etabus.gov.hk / Citybus
       if (!fromLiveFetch && (!liveMeta || (!liveMeta.loading && (!liveMeta.isLive || Date.now() - liveMeta.fetchedAt >= 18000)))) {
@@ -5716,7 +6356,7 @@
           <div class="p-8 text-center space-y-3">
             <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(apiError)}</div>
             <button id="btn-retry-bus-api" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
-              ↻ 重新連線 data.etabus.gov.hk
+              ↻ 重新連線 ${bus.operator === 'CTB' ? '城巴官方 API' : 'data.etabus.gov.hk'}
             </button>
           </div>
         `;
@@ -5786,9 +6426,18 @@
               expandedCardsHtml = `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">正在向官方 API 查詢此站最新到站時間...</div>`;
             } else {
               expandedCardsHtml = `
-                <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] space-y-1">
+                <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] space-y-2">
                   <div class="font-semibold text-[var(--foreground)]">官方回報：${escapeHtml(firstItem?.remark || '現時暫無班次資料')}</div>
-                  <div>如屬聯營過海線（如 101、104、112、118、182、601、905），該時段可能由城巴開出。</div>
+                  ${siblingOp ? `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span>${siblingOp.isJoint ? `此線為聯營路線，現時班次可能由${siblingOp.opLabel}開出。` : `另有${siblingOp.opLabel}營辦同號碼路線。`}</span>
+                      <button type="button" data-op="${siblingOp.opGroup}" data-route="${escapeHtml(siblingOp.route)}"
+                        data-orig="${escapeHtml(siblingOp.orig)}" data-dest="${escapeHtml(siblingOp.dest)}" data-st="${escapeHtml(siblingOp.serviceType)}"
+                        class="btn-switch-bus-op px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">
+                        切換查看 ${escapeHtml(siblingOp.opLabel)} ${escapeHtml(siblingOp.route)} →
+                      </button>
+                    </div>
+                  ` : '<div>如屬聯營過海線（如 101、104、112、118、182、601、905），該時段可能由另一間聯營公司開出。</div>'}
                 </div>
               `;
             }
@@ -5857,6 +6506,32 @@
       }
 
       const showStopFilter = orderedStops.length > 0 && (isLiveRoute || !isLoadingLive);
+      const dualOpSwitcherHtml = sameNumOpts.length > 1 ? `
+        <div class="p-2.5 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-2">
+          <div class="text-xs font-semibold text-[var(--foreground)] flex items-center justify-between gap-2">
+            <span>${sameNumOpts[0].isJoint
+              ? `🚌 路線 ${escapeHtml(bus.route)} 為九巴／城巴聯營路線・切換查看各公司班次`
+              : `🚌 路線 ${escapeHtml(bus.route)} 有 ${sameNumOpts.length} 間巴士公司營辦不同路線・點擊切換`}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${sameNumOpts.map(o => {
+              const isCur = o.opGroup === currentOpGroup;
+              const chipFg = o.color === '#F5B800' ? '#111111' : '#FFFFFF';
+              return `
+                <button type="button" data-op="${o.opGroup}" data-route="${escapeHtml(o.route)}"
+                  data-orig="${escapeHtml(o.orig)}" data-dest="${escapeHtml(o.dest)}" data-st="${escapeHtml(o.serviceType)}"
+                  class="btn-switch-bus-op px-2.5 py-2 rounded-lg border text-left transition-colors flex items-center gap-2 min-w-0 ${isCur ? 'border-[var(--primary)] bg-[var(--accent)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)]'}">
+                  <span class="px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0" style="background:${o.color};color:${chipFg}">${escapeHtml(o.opLabel)}</span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(o.orig || '起點')} ⇄ ${escapeHtml(o.dest || '終點')}</div>
+                  </div>
+                  ${isCur ? '<span class="text-[11px] font-semibold text-[var(--primary)] shrink-0">檢視中</span>' : '<span class="text-xs text-[var(--muted-foreground)] shrink-0">切換 ›</span>'}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
 
       container.innerHTML = `
         <div class="p-4 border-b border-[var(--card-border)] space-y-3">
@@ -5885,12 +6560,14 @@
             </div>
           </div>
 
+          ${dualOpSwitcherHtml}
+
           <!-- Official Live Data Source Banner -->
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${isLiveRoute ? 'border-[var(--success)] bg-[var(--content)]' : (apiError ? 'border-[var(--error)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]')}">
             <div class="flex items-center gap-2 min-w-0">
               <span class="w-2 h-2 rounded-full shrink-0 ${isLiveRoute ? 'bg-[var(--success)] eta-live-dot' : (apiError ? 'bg-[var(--error)]' : 'bg-[var(--warning)]')}"></span>
               <span class="font-semibold text-[var(--foreground)] truncate">
-                ${isLoadingLive && !isLiveRoute ? '正在連線 data.etabus.gov.hk...' : (isLiveRoute ? liveMeta.sourceLabel : (apiError || '準備讀取官方實時數據'))}
+                ${isLoadingLive && !isLiveRoute ? (bus.operator === 'CTB' ? '正在連線城巴官方 API...' : '正在連線 data.etabus.gov.hk...') : (isLiveRoute ? liveMeta.sourceLabel : (apiError || '準備讀取官方實時數據'))}
               </span>
               ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${dataTsClock}</span>` : ''}
             </div>
@@ -5973,12 +6650,22 @@
         });
       }
 
-      document.getElementById('btn-bus-refresh').addEventListener('click', async () => {
+      document.getElementById('btn-bus-refresh')?.addEventListener('click', async () => {
         const btn = document.getElementById('btn-bus-refresh');
         if (btn) btn.textContent = '同步中...';
         state.lastRefreshSec = 0;
         await ensureLiveBusRoute(bus, state.busDirection, true);
         await pollSavedStopsLive();
+      });
+
+      container.querySelectorAll('.btn-switch-bus-op').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openOrCreateBusRoute(btn.dataset.op, btn.dataset.route, {
+            orig: btn.dataset.orig,
+            dest: btn.dataset.dest,
+            serviceType: btn.dataset.st || '1'
+          });
+        });
       });
 
       container.querySelectorAll('.btn-copy-stop-code').forEach(btn => {
@@ -7742,6 +8429,7 @@
       });
 
       if (tab === 'bus') {
+        if (!state.busAllRoutes.loadedKmb || !state.busAllRoutes.loadedCtb) fetchAllBusRouteDirectories();
         renderSavedStops();
         renderBusList();
         renderBusDetail();
@@ -8010,10 +8698,7 @@
       document.querySelectorAll('.op-filter-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.busOpFilter = btn.dataset.op;
-          document.querySelectorAll('.op-filter-btn').forEach(b => {
-            const on = b.dataset.op === state.busOpFilter;
-            b.className = `op-filter-btn px-2.5 py-1 rounded-md text-xs ${on ? 'font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]' : 'font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}`;
-          });
+          syncBusOpFilterPills();
           renderBusList();
         });
       });
