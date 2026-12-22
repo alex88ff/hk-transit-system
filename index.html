@@ -105,6 +105,232 @@
     }
     .route-dim { opacity: 0.18; transition: opacity 0.2s ease; }
     .route-highlight { opacity: 1; transition: opacity 0.2s ease; }
+
+    /* ==================== iOS / iPhone Home Launcher Design ==================== */
+    .ios-header-glass {
+      background: rgba(255, 255, 255, 0.82);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+    }
+    :root.dark .ios-header-glass {
+      background: rgba(22, 29, 39, 0.82);
+    }
+
+    .ios-home-stage {
+      position: relative;
+      border-radius: 32px;
+      padding: 28px 18px 24px;
+      background:
+        radial-gradient(110% 75% at 15% 0%, rgba(15, 98, 254, 0.10) 0%, rgba(15, 98, 254, 0) 58%),
+        radial-gradient(95% 70% at 88% 12%, rgba(22, 163, 74, 0.08) 0%, rgba(22, 163, 74, 0) 55%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(244, 247, 251, 0.94) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.78);
+      box-shadow:
+        0 20px 50px -24px rgba(15, 23, 42, 0.18),
+        0 2px 8px rgba(15, 23, 42, 0.04),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    }
+    :root.dark .ios-home-stage {
+      background:
+        radial-gradient(110% 75% at 15% 0%, rgba(59, 130, 246, 0.14) 0%, rgba(59, 130, 246, 0) 58%),
+        radial-gradient(95% 70% at 88% 12%, rgba(34, 197, 94, 0.09) 0%, rgba(34, 197, 94, 0) 55%),
+        linear-gradient(180deg, rgba(24, 32, 44, 0.92) 0%, rgba(16, 22, 31, 0.96) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow:
+        0 24px 54px -22px rgba(0, 0, 0, 0.65),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    @media (min-width: 640px) {
+      .ios-home-stage { padding: 38px 36px 30px; }
+    }
+
+    .ios-app-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: 0;
+      padding: 4px;
+      cursor: pointer;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    .ios-app-btn:focus-visible .ios-squircle {
+      box-shadow: 0 0 0 3px var(--background), 0 0 0 5px var(--primary);
+    }
+
+    .ios-squircle {
+      position: relative;
+      width: 74px;
+      height: 74px;
+      border-radius: 22.5%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.2s ease;
+      box-shadow:
+        0 12px 24px -8px var(--icon-shadow, rgba(15, 23, 42, 0.32)),
+        0 3px 8px rgba(15, 23, 42, 0.10),
+        inset 0 1px 1px rgba(255, 255, 255, 0.42),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.14);
+    }
+    .ios-squircle::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 44%, rgba(0, 0, 0, 0.05) 100%);
+      pointer-events: none;
+    }
+    @media (min-width: 640px) {
+      .ios-squircle { width: 86px; height: 86px; }
+    }
+
+    .ios-app-btn:hover .ios-squircle {
+      transform: translateY(-3px) scale(1.035);
+      box-shadow:
+        0 18px 30px -10px var(--icon-shadow, rgba(15, 23, 42, 0.38)),
+        0 6px 14px rgba(15, 23, 42, 0.12),
+        inset 0 1px 1px rgba(255, 255, 255, 0.48),
+        inset 0 -1px 1px rgba(0, 0, 0, 0.14);
+    }
+    .ios-app-btn:active .ios-squircle {
+      transform: scale(0.91);
+      filter: brightness(0.93);
+      transition-duration: 0.08s;
+    }
+
+    .ios-app-glyph {
+      position: relative;
+      z-index: 1;
+      width: 40px;
+      height: 40px;
+      filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.18));
+    }
+    @media (min-width: 640px) {
+      .ios-app-glyph { width: 46px; height: 46px; }
+    }
+
+    .ios-app-label {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--foreground);
+      line-height: 1.25;
+      text-align: center;
+    }
+    .ios-app-sub {
+      font-size: 11px;
+      color: var(--muted-foreground);
+      line-height: 1.2;
+      text-align: center;
+      margin-top: -5px;
+    }
+
+    .ios-badge {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      z-index: 2;
+      min-width: 22px;
+      height: 22px;
+      padding: 0 6px;
+      border-radius: 9999px;
+      background: #FF3B30;
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 20px;
+      text-align: center;
+      border: 2px solid var(--card);
+      box-shadow: 0 2px 6px rgba(255, 59, 48, 0.4);
+    }
+
+    /* Official HK Transit iOS Icon Gradients */
+    .ios-icon-kmb {
+      background: linear-gradient(180deg, #F03E36 0%, #C81018 100%);
+      --icon-shadow: rgba(200, 16, 24, 0.45);
+      color: #FFFFFF;
+    }
+    .ios-icon-ctb {
+      background: linear-gradient(180deg, #FFE24A 0%, #F2A900 100%);
+      --icon-shadow: rgba(217, 146, 0, 0.44);
+      color: #1A1F2C;
+    }
+    .ios-icon-ctb .ios-app-glyph {
+      filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.35));
+    }
+    .ios-icon-gmb {
+      background: linear-gradient(180deg, #2FD15A 0%, #008751 100%);
+      --icon-shadow: rgba(0, 135, 81, 0.42);
+      color: #FFFFFF;
+    }
+    .ios-icon-mtr {
+      background: linear-gradient(180deg, #C81D3A 0%, #860B22 100%);
+      --icon-shadow: rgba(154, 14, 38, 0.45);
+      color: #FFFFFF;
+    }
+    .ios-icon-lrt {
+      background: linear-gradient(180deg, #FF9F0A 0%, #CC5C00 100%);
+      --icon-shadow: rgba(204, 92, 0, 0.42);
+      color: #FFFFFF;
+    }
+    .ios-icon-planner {
+      background: linear-gradient(180deg, #1E90FF 0%, #0055D4 100%);
+      --icon-shadow: rgba(0, 85, 212, 0.42);
+      color: #FFFFFF;
+    }
+
+    /* iPhone Translucent Bottom Dock */
+    .ios-dock {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 26px;
+      background: rgba(255, 255, 255, 0.72);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      backdrop-filter: saturate(180%) blur(18px);
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    }
+    :root.dark .ios-dock {
+      background: rgba(30, 41, 59, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .ios-dock-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 13px;
+      border-radius: 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--foreground);
+      background: rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(15, 23, 42, 0.05);
+      transition: transform 0.15s ease, background-color 0.15s ease;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    :root.dark .ios-dock-btn {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .ios-dock-btn:hover { background: var(--accent); transform: translateY(-1px); }
+    .ios-dock-btn:active { transform: scale(0.95); }
+
+    @keyframes iosPanelIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .ios-panel-enter {
+      animation: iosPanelIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
   </style>
   <script>
     (function() {
@@ -119,21 +345,21 @@
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
   <!-- Top Header -->
-  <header class="sticky top-0 z-30 bg-[var(--card)] border-b border-[var(--border)]">
+  <header class="sticky top-0 z-30 ios-header-glass border-b border-[var(--border)]">
     <div class="max-w-7xl mx-auto px-3 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="w-9 h-9 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 font-bold text-base tracking-tight">
+      <button id="btn-brand-home" type="button" class="flex items-center gap-3 min-w-0 text-left group cursor-pointer focus:outline-none" title="返回交通工具主頁">
+        <div class="w-9 h-9 rounded-[10px] bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 font-bold text-base tracking-tight shadow-sm group-hover:opacity-90 transition-opacity">
           行
         </div>
         <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)] truncate">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-[var(--foreground)] truncate group-hover:text-[var(--primary)] transition-colors">
             香港交通路線查詢系統
           </h1>
           <p class="text-xs text-[var(--muted-foreground)] truncate">
             巴士・專線小巴・港鐵・輕鐵官方實時到站預報及全網路線規劃
           </p>
         </div>
-      </div>
+      </button>
 
       <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <!-- Live Clock -->
@@ -160,11 +386,16 @@
       </div>
     </div>
 
-    <!-- Primary Navigation Tabs -->
-    <div class="max-w-7xl mx-auto px-3 sm:px-5 border-t border-[var(--card-border)]">
+    <!-- Primary Navigation Tabs (shown when inside a transport mode) -->
+    <div id="primary-nav-bar" class="hidden max-w-7xl mx-auto px-3 sm:px-5 border-t border-[var(--card-border)]">
       <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar whitespace-nowrap -mb-px" role="tablist" aria-label="功能分頁">
-        <button id="tab-planner" role="tab" aria-selected="true" data-tab="planner"
-          class="tab-btn px-3.5 py-2.5 text-sm font-semibold border-b-2 border-[var(--primary)] text-[var(--primary)] transition-colors flex items-center gap-2 shrink-0">
+        <button id="tab-home" role="tab" aria-selected="true" data-tab="home"
+          class="tab-btn px-3 py-2.5 text-sm font-semibold border-b-2 border-transparent text-[var(--link)] hover:text-[var(--primary)] transition-colors flex items-center gap-1 shrink-0 mr-1">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+          主頁
+        </button>
+        <button id="tab-planner" role="tab" aria-selected="false" data-tab="planner"
+          class="tab-btn px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors flex items-center gap-2 shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"/><circle cx="18" cy="5" r="3"/></svg>
           點對點路線規劃
         </button>
@@ -198,8 +429,152 @@
   <!-- Main Content -->
   <main class="max-w-7xl mx-auto px-3 sm:px-5 py-4 sm:py-6">
 
+    <!-- ==================== PANEL 0: iPHONE-STYLE TRANSPORT LAUNCHER ==================== -->
+    <section id="panel-home" class="max-w-2xl mx-auto space-y-5 py-1 sm:py-4 ios-panel-enter" aria-label="選擇交通工具">
+      <div class="ios-home-stage">
+        <!-- Home Heading -->
+        <div class="text-center space-y-1.5 mb-7 sm:mb-9">
+          <div id="home-hk-date" class="text-xs font-medium text-[var(--muted-foreground)] tracking-wide">香港實時交通</div>
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">選擇交通工具</h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">點選圖示，即時查詢官方實時到站與路線</p>
+        </div>
+
+        <!-- iPhone 3x2 Squircle App Icon Grid -->
+        <div class="grid grid-cols-3 gap-x-4 gap-y-7 sm:gap-x-10 sm:gap-y-9 max-w-md sm:max-w-lg mx-auto">
+          <!-- 1. KMB / LWB -->
+          <button id="home-icon-kmb" type="button" data-launch="kmb" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-kmb">
+              <span id="home-badge-kmb" class="ios-badge hidden tabular-nums">0</span>
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="10" y="7" width="28" height="31" rx="6" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M10 17h28M10 27h28" stroke="currentColor" stroke-width="2.4"/>
+                <path d="M18 11.5h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+                <circle cx="16.5" cy="32.5" r="2.2" fill="currentColor"/>
+                <circle cx="31.5" cy="32.5" r="2.2" fill="currentColor"/>
+                <path d="M15 38v3M33 38v3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                <path d="M6.5 14v5M41.5 14v5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">九巴</span>
+            <span class="ios-app-sub">KMB・龍運</span>
+          </button>
+
+          <!-- 2. Citybus -->
+          <button id="home-icon-ctb" type="button" data-launch="ctb" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-ctb">
+              <span id="home-badge-ctb" class="ios-badge hidden tabular-nums">0</span>
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="10" y="8" width="28" height="30" rx="6" fill="currentColor" fill-opacity="0.12" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M10 25h28" stroke="currentColor" stroke-width="2.5"/>
+                <path d="M18 12.5h12" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M24 16v9" stroke="currentColor" stroke-width="2.2" stroke-opacity="0.7"/>
+                <circle cx="16.5" cy="31.5" r="2.2" fill="currentColor"/>
+                <circle cx="31.5" cy="31.5" r="2.2" fill="currentColor"/>
+                <path d="M15 38v3M33 38v3" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+                <path d="M6.5 15v5M41.5 15v5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">城巴</span>
+            <span class="ios-app-sub">Citybus</span>
+          </button>
+
+          <!-- 3. Green Minibus -->
+          <button id="home-icon-gmb" type="button" data-launch="gmb" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-gmb">
+              <span id="home-badge-gmb" class="ios-badge hidden tabular-nums">0</span>
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="17" y="7" width="14" height="4.5" rx="2" fill="currentColor"/>
+                <path d="M9 17.5C9 14.2 11.7 11.5 15 11.5h18c3.3 0 6 2.7 6 6v14.5c0 2.5-2 4.5-4.5 4.5h-21C11 36.5 9 34.5 9 32V17.5Z" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M9 24.5h30" stroke="currentColor" stroke-width="2.4"/>
+                <circle cx="16" cy="30.5" r="2.3" fill="currentColor"/>
+                <circle cx="32" cy="30.5" r="2.3" fill="currentColor"/>
+                <path d="M21 30.5h6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+                <path d="M14.5 36.5v3.5M33.5 36.5v3.5" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">專線小巴</span>
+            <span class="ios-app-sub">綠Van 實時</span>
+          </button>
+
+          <!-- 4. MTR -->
+          <button id="home-icon-mtr" type="button" data-launch="mtr" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-mtr">
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <rect x="11" y="7" width="26" height="27" rx="7" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M11 22h26" stroke="currentColor" stroke-width="2.4"/>
+                <path d="M24 7v15" stroke="currentColor" stroke-width="2.2" stroke-opacity="0.7"/>
+                <circle cx="17.5" cy="28" r="2.1" fill="currentColor"/>
+                <circle cx="30.5" cy="28" r="2.1" fill="currentColor"/>
+                <path d="M17 34l-4.5 7M31 34l4.5 7M14.5 38.5h19" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">港鐵</span>
+            <span class="ios-app-sub">10 線實時</span>
+          </button>
+
+          <!-- 5. Light Rail -->
+          <button id="home-icon-lrt" type="button" data-launch="lrt" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-lrt">
+              <span id="home-badge-lrt" class="ios-badge hidden tabular-nums">0</span>
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <path d="M16 7.5h16M24 7.5v4.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+                <rect x="12" y="12" width="24" height="23" rx="6" fill="currentColor" fill-opacity="0.16" stroke="currentColor" stroke-width="2.6"/>
+                <path d="M12 24h24" stroke="currentColor" stroke-width="2.4"/>
+                <circle cx="18" cy="29.5" r="2" fill="currentColor"/>
+                <circle cx="30" cy="29.5" r="2" fill="currentColor"/>
+                <path d="M17.5 35l-4 6M30.5 35l4 6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">輕鐵</span>
+            <span class="ios-app-sub">屯元天 68 站</span>
+          </button>
+
+          <!-- 6. Point-to-Point Route Planner -->
+          <button id="home-icon-planner" type="button" data-launch="planner" class="ios-app-btn">
+            <div class="ios-squircle ios-icon-planner">
+              <svg class="ios-app-glyph" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+                <circle cx="14" cy="35" r="4.2" fill="currentColor"/>
+                <path d="M18.5 35h11a6.5 6.5 0 0 0 0-13h-12a6.5 6.5 0 0 1 0-13h11.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M34 19c3.8-4 6-6.9 6-9.5a6 6 0 1 0-12 0c0 2.6 2.2 5.5 6 9.5Z" fill="currentColor"/>
+                <circle cx="34" cy="9.5" r="2.2" fill="#0055D4"/>
+              </svg>
+            </div>
+            <span class="ios-app-label">點對點規劃</span>
+            <span class="ios-app-sub">全港地點</span>
+          </button>
+        </div>
+
+        <!-- iPhone Frosted Bottom Dock Shortcuts -->
+        <div class="mt-8 sm:mt-10 flex justify-center">
+          <div class="ios-dock overflow-x-auto no-scrollbar max-w-full">
+            <button type="button" data-launch="xht" class="ios-dock-btn">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#C8102E"></span>
+              過海隧巴
+            </button>
+            <button type="button" data-launch="air" class="ios-dock-btn">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#007A87"></span>
+              機場巴士
+            </button>
+            <button type="button" data-launch="mtr-map" class="ios-dock-btn">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#0A84FF"></span>
+              港鐵路線圖
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Optional iOS Saved Favorites Widget (auto-hidden when no saved stops) -->
+      <div id="home-saved-widget" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-xs font-bold text-[var(--foreground)]">★ 已收藏常用車站</div>
+          <span class="text-xs text-[var(--muted-foreground)]">點擊直達實時班次</span>
+        </div>
+        <div id="home-saved-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+    </section>
+
     <!-- ==================== PANEL 1: ROUTE PLANNER ==================== -->
-    <section id="panel-planner" class="space-y-4">
+    <section id="panel-planner" class="hidden space-y-4">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <!-- Left Input Panel -->
         <div class="lg:col-span-4 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
@@ -1809,7 +2184,7 @@
     // 3. STATE & SAFE STORAGE
     // =========================================================================
     const state = {
-      activeTab: 'planner',
+      activeTab: 'home',
       originCode: 'TST',
       destCode: 'CAB',
       originPlace: null,
@@ -3530,6 +3905,11 @@
             pollLrtSavedStationsLive();
           } else if (state.activeTab === 'planner') {
             renderPlannerResults();
+          } else if (state.activeTab === 'home') {
+            if (state.savedStops.length > 0 || state.gmbSavedStops.length > 0 || state.lrtSavedStations.length > 0) {
+              await Promise.all([pollSavedStopsLive(), pollGmbSavedStopsLive(), pollLrtSavedStationsLive()]);
+              renderHomeLauncher();
+            }
           }
           return;
         }
@@ -8408,51 +8788,294 @@
     }
 
     // =========================================================================
-    // 9. NAVIGATION, EVENTS & LIVE TICKER (1s COUNTDOWN + 20s OFFICIAL POLL)
+    // 9. NAVIGATION, iPHONE LAUNCHER, EVENTS & LIVE TICKER
     // =========================================================================
-    function switchTab(tab) {
-      state.activeTab = tab;
-      ['planner', 'bus', 'gmb', 'mtr', 'lrt'].forEach(t => {
+    function formatHKDateBanner(d) {
+      const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      return `${d.getMonth() + 1}月${d.getDate()}日・${days[d.getDay()]}・香港實時交通`;
+    }
+
+    function updateHomeBadges() {
+      const kmbCount = state.savedStops.filter(s => getBusOperatorGroup(s.operator) === 'KMB').length;
+      const ctbCount = state.savedStops.filter(s => getBusOperatorGroup(s.operator) === 'CTB').length;
+      const gmbCount = state.gmbSavedStops.length;
+      const lrtCount = state.lrtSavedStations.length;
+      const pairs = [
+        ['home-badge-kmb', kmbCount],
+        ['home-badge-ctb', ctbCount],
+        ['home-badge-gmb', gmbCount],
+        ['home-badge-lrt', lrtCount]
+      ];
+      pairs.forEach(([id, cnt]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = String(cnt);
+        el.classList.toggle('hidden', cnt <= 0);
+      });
+    }
+
+    function renderHomeLauncher() {
+      const dateEl = document.getElementById('home-hk-date');
+      if (dateEl) dateEl.textContent = formatHKDateBanner(getHKNow());
+      updateHomeBadges();
+
+      const widget = document.getElementById('home-saved-widget');
+      const grid = document.getElementById('home-saved-grid');
+      if (!widget || !grid) return;
+
+      const cards = [];
+      state.savedStops.slice(0, 2).forEach(item => {
+        const isCtb = getBusOperatorGroup(item.operator) === 'CTB';
+        const bus = BUS_ROUTES.find(b => b.id === item.busId);
+        const bg = bus ? bus.color : (isCtb ? '#F5B800' : '#E31D1A');
+        const fg = bg === '#F5B800' ? '#111111' : '#FFFFFF';
+        const live = item.stopId ? liveSavedEtaCache[`${item.busId}:${item.dir}:${item.stopId}`] : null;
+        const first = live?.items?.[0];
+        const etaHtml = (live?.status === 'live' && first?.etaTs)
+          ? `<span data-eta-ts="${first.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(first.etaTs, 'compact')}</span>`
+          : `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(first?.remark || '查看班次')}</span>`;
+        const stopInfo = parseBusStopNumberInfo({ name: item.stopName, stopId: item.stopId, seq: item.seq }, item.operator);
+        cards.push(`
+          <button type="button" data-home-fav="bus" data-busid="${escapeHtml(item.busId)}" data-op="${isCtb ? 'CTB' : 'KMB'}"
+            data-route="${escapeHtml(item.route)}" data-dir="${item.dir}" data-stopid="${escapeHtml(item.stopId || '')}"
+            class="home-fav-card p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-left flex items-center justify-between gap-2 transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0" style="background:${bg};color:${fg}">${escapeHtml(item.route)}</span>
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(stopInfo.cleanName)}</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">${isCtb ? '城巴' : '九巴'}・往 ${escapeHtml(item.destName)}</div>
+            </div>
+            <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)] shrink-0">${etaHtml}</div>
+          </button>
+        `);
+      });
+
+      state.gmbSavedStops.slice(0, 1).forEach((item, idx) => {
+        const regMeta = GMB_REGION_META[item.region] || GMB_REGION_META.NT;
+        const live = liveGmbEtaCache[`${item.routeId}:${item.routeSeq}:${item.stopSeq}`];
+        const first = live?.items?.[0];
+        const etaHtml = (live?.status === 'live' && first?.etaTs)
+          ? `<span data-eta-ts="${first.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(first.etaTs, 'compact')}</span>`
+          : `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(first?.remark || '查看小巴')}</span>`;
+        cards.push(`
+          <button type="button" data-home-fav="gmb" data-idx="${idx}"
+            class="home-fav-card p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-left flex items-center justify-between gap-2 transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold text-white tabular-nums shrink-0" style="background:${regMeta.color}">${regMeta.name} ${escapeHtml(item.routeCode)}</span>
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(item.stopName)}</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">專線小巴・往 ${escapeHtml(item.destName)}</div>
+            </div>
+            <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)] shrink-0">${etaHtml}</div>
+          </button>
+        `);
+      });
+
+      state.lrtSavedStations.slice(0, 1).forEach(stId => {
+        const st = LRT_STATIONS[stId];
+        if (!st) return;
+        const live = liveLrtCache[stId];
+        const firstTrain = live?.platforms?.flatMap(p => p.trains || [])?.find(t => t.etaTs || t.timeText);
+        const etaHtml = firstTrain?.etaTs
+          ? `<span data-eta-ts="${firstTrain.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(firstTrain.etaTs, 'compact')}</span>`
+          : `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(firstTrain?.timeText || '查看月台')}</span>`;
+        cards.push(`
+          <button type="button" data-home-fav="lrt" data-lrt-id="${stId}"
+            class="home-fav-card p-3 rounded-xl border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-left flex items-center justify-between gap-2 transition-colors">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-xs font-bold text-white shrink-0" style="background:#D97706">輕鐵</span>
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(st.name)}站</span>
+              </div>
+              <div class="text-[11px] text-[var(--muted-foreground)] truncate mt-0.5">${escapeHtml(st.zone)}・${(LRT_STATION_ROUTES[stId] || []).slice(0, 4).join(' / ')}</div>
+            </div>
+            <div class="text-sm font-bold font-mono tabular-nums text-[var(--primary)] shrink-0">${etaHtml}</div>
+          </button>
+        `);
+      });
+
+      if (cards.length === 0) {
+        widget.classList.add('hidden');
+        grid.innerHTML = '';
+        return;
+      }
+
+      widget.classList.remove('hidden');
+      grid.innerHTML = cards.slice(0, 4).join('');
+
+      grid.querySelectorAll('.home-fav-card').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const kind = btn.dataset.homeFav;
+          if (kind === 'bus') {
+            let bus = BUS_ROUTES.find(b => b.id === btn.dataset.busid);
+            if (!bus && btn.dataset.route) {
+              const res = await fetchLiveAnyBusRoute(btn.dataset.route, { preferredOperator: btn.dataset.op || null });
+              bus = res?.bus;
+            }
+            if (bus) {
+              state.selectedBusId = bus.id;
+              state.busDirection = Number(btn.dataset.dir) || 0;
+              state.busStopFilter = '';
+              state.busOpFilter = 'ALL';
+              syncBusOpFilterPills();
+              const ordered = getActiveBusStops(bus, state.busDirection);
+              const byStop = btn.dataset.stopid ? ordered.find(s => s.stopId === btn.dataset.stopid) : null;
+              state.expandedBusStopId = byStop?.id || ordered[0]?.id || null;
+              switchTab('bus');
+              openBusDetailMobile();
+            }
+          } else if (kind === 'gmb') {
+            const item = state.gmbSavedStops[Number(btn.dataset.idx)];
+            if (item) {
+              switchTab('gmb');
+              selectGmbRoute(item.region, item.routeCode, item.varIdx || 0, item.dirIdx || 0, item.stopSeq || 1);
+            }
+          } else if (kind === 'lrt') {
+            const stId = Number(btn.dataset.lrtId);
+            if (LRT_STATIONS[stId]) jumpToLrtStation(stId);
+          }
+        });
+      });
+    }
+
+    function launchFromHome(mode) {
+      if (mode === 'kmb' || mode === 'ctb' || mode === 'xht' || mode === 'air' || mode === 'bus') {
+        const opMap = { kmb: 'KMB', ctb: 'CTB', xht: 'XHT', air: 'AIR', bus: 'ALL' };
+        const opFilter = opMap[mode] || 'ALL';
+        state.busOpFilter = opFilter;
+        state.busSearchQuery = '';
+        state.busStopFilter = '';
+        const busSearch = document.getElementById('bus-search');
+        const busClear = document.getElementById('bus-search-clear');
+        if (busSearch) busSearch.value = '';
+        if (busClear) busClear.classList.add('hidden');
+        syncBusOpFilterPills();
+
+        // Pick a route matching the selected company/category if current selection does not match
+        const curBus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
+        if (!curBus || !busMatchesOpFilter(curBus, opFilter)) {
+          const matchBus = BUS_ROUTES.find(b => busMatchesOpFilter(b, opFilter));
+          if (matchBus) {
+            state.selectedBusId = matchBus.id;
+            state.busDirection = 0;
+            state.expandedBusStopId = getActiveBusStops(matchBus, 0)[0]?.id || null;
+          }
+        }
+        // On mobile, show the bus route list first so user picks/searches cleanly
+        if (window.innerWidth < 1024) {
+          document.getElementById('bus-list-pane')?.classList.remove('hidden');
+          document.getElementById('bus-mobile-back')?.classList.add('hidden');
+        }
+        switchTab('bus');
+      } else if (mode === 'gmb') {
+        if (window.innerWidth < 1024) {
+          document.getElementById('gmb-list-pane')?.classList.remove('hidden');
+          document.getElementById('gmb-mobile-back')?.classList.add('hidden');
+        }
+        switchTab('gmb');
+      } else if (mode === 'mtr-map') {
+        document.getElementById('mtr-map-card')?.classList.remove('hidden');
+        const mapBtn = document.getElementById('btn-mtr-view-map');
+        const listBtn = document.getElementById('btn-mtr-view-list');
+        if (mapBtn) mapBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]';
+        if (listBtn) listBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]';
+        switchTab('mtr');
+      } else if (mode === 'mtr') {
+        switchTab('mtr');
+      } else if (mode === 'lrt') {
+        if (window.innerWidth < 1024) {
+          document.getElementById('lrt-list-pane')?.classList.remove('hidden');
+          document.getElementById('lrt-mobile-back')?.classList.add('hidden');
+        }
+        switchTab('lrt');
+      } else if (mode === 'planner') {
+        switchTab('planner');
+      } else {
+        switchTab('home');
+      }
+    }
+
+    function switchTab(tab, opts = {}) {
+      const validTabs = ['home', 'planner', 'bus', 'gmb', 'mtr', 'lrt'];
+      const targetTab = validTabs.includes(tab) ? tab : 'home';
+      state.activeTab = targetTab;
+
+      const navBar = document.getElementById('primary-nav-bar');
+      if (navBar) {
+        navBar.classList.toggle('hidden', targetTab === 'home');
+      }
+
+      validTabs.forEach(t => {
         const panel = document.getElementById(`panel-${t}`);
         const btn = document.getElementById(`tab-${t}`);
-        if (!panel || !btn) return;
-        const active = t === tab;
-        panel.classList.toggle('hidden', !active);
-        btn.setAttribute('aria-selected', active ? 'true' : 'false');
-        if (active) {
-          btn.classList.add('border-[var(--primary)]', 'text-[var(--primary)]', 'font-semibold');
-          btn.classList.remove('border-transparent', 'text-[var(--muted-foreground)]', 'font-medium');
-        } else {
-          btn.classList.remove('border-[var(--primary)]', 'text-[var(--primary)]', 'font-semibold');
-          btn.classList.add('border-transparent', 'text-[var(--muted-foreground)]', 'font-medium');
+        const active = t === targetTab;
+        if (panel) {
+          panel.classList.toggle('hidden', !active);
+          if (active) {
+            panel.classList.remove('ios-panel-enter');
+            panel.classList.add('ios-panel-enter');
+          }
+        }
+        if (btn) {
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (t !== 'home') {
+            if (active) {
+              btn.classList.add('border-[var(--primary)]', 'text-[var(--primary)]', 'font-semibold');
+              btn.classList.remove('border-transparent', 'text-[var(--muted-foreground)]', 'font-medium');
+            } else {
+              btn.classList.remove('border-[var(--primary)]', 'text-[var(--primary)]', 'font-semibold');
+              btn.classList.add('border-transparent', 'text-[var(--muted-foreground)]', 'font-medium');
+            }
+          }
         }
       });
 
-      if (tab === 'bus') {
+      if (!opts.skipHash) {
+        try {
+          const desiredHash = `#${targetTab}`;
+          if (window.location.hash !== desiredHash) {
+            if (window.history && typeof window.history.pushState === 'function') {
+              window.history.pushState(null, '', desiredHash);
+            } else {
+              window.location.hash = desiredHash;
+            }
+          }
+        } catch {}
+      }
+
+      try {
+        if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+      } catch {}
+
+      if (targetTab === 'home') {
+        renderHomeLauncher();
+      } else if (targetTab === 'bus') {
         if (!state.busAllRoutes.loadedKmb || !state.busAllRoutes.loadedCtb) fetchAllBusRouteDirectories();
         renderSavedStops();
         renderBusList();
         renderBusDetail();
         pollSavedStopsLive();
-      } else if (tab === 'gmb') {
+      } else if (targetTab === 'gmb') {
         if (!state.gmbAllRoutes.loaded) fetchGmbAllRoutes();
         renderGmbSavedStops();
         renderGmbRegionPills();
         renderGmbList();
         renderGmbDetail();
         pollGmbSavedStopsLive();
-      } else if (tab === 'mtr') {
+      } else if (targetTab === 'mtr') {
         renderMtrLinePills();
         renderMtrMap();
         renderMtrLineStations();
         renderMtrStationDetail();
-      } else if (tab === 'lrt') {
+      } else if (targetTab === 'lrt') {
         renderLrtSavedStations();
         renderLrtFilterPills();
         renderLrtSidebar();
         renderLrtDetail();
         pollLrtSavedStationsLive();
-      } else {
+      } else if (targetTab === 'planner') {
         renderPlannerResults();
       }
     }
@@ -8487,7 +9110,12 @@
     }
 
     async function pollActiveLiveData() {
-      if (state.activeTab === 'bus') {
+      if (state.activeTab === 'home') {
+        if (state.savedStops.length > 0 || state.gmbSavedStops.length > 0 || state.lrtSavedStations.length > 0) {
+          await Promise.all([pollSavedStopsLive(), pollGmbSavedStopsLive(), pollLrtSavedStationsLive()]);
+          renderHomeLauncher();
+        }
+      } else if (state.activeTab === 'bus') {
         const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
         if (bus) {
           await ensureLiveBusRoute(bus, state.busDirection, true);
@@ -8523,7 +9151,10 @@
 
     function updateClockAndTick() {
       const hk = getHKNow();
-      document.getElementById('hk-clock').textContent = formatClock(hk, true);
+      const clockEl = document.getElementById('hk-clock');
+      if (clockEl) clockEl.textContent = formatClock(hk, true);
+      const dateEl = document.getElementById('home-hk-date');
+      if (dateEl && state.activeTab === 'home') dateEl.textContent = formatHKDateBanner(hk);
       state.lastRefreshSec++;
 
       // 1-second surgical countdown update
@@ -8537,6 +9168,23 @@
     }
 
     function init() {
+      // Top brand button returns to iPhone-style Home Launcher
+      document.getElementById('btn-brand-home')?.addEventListener('click', () => switchTab('home'));
+
+      // iPhone-style Home Launcher icon & dock listeners
+      document.querySelectorAll('[data-launch]').forEach(btn => {
+        btn.addEventListener('click', () => launchFromHome(btn.dataset.launch));
+      });
+
+      // Browser Back/Forward hash navigation support
+      window.addEventListener('hashchange', () => {
+        const hashTab = (window.location.hash || '').replace(/^#/, '');
+        const target = ['home', 'planner', 'bus', 'gmb', 'mtr', 'lrt'].includes(hashTab) ? hashTab : 'home';
+        if (target !== state.activeTab) {
+          switchTab(target, { skipHash: true });
+        }
+      });
+
       // Tab listeners
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -8803,14 +9451,16 @@
         }
       });
 
-      // Initial render
+      // Initial render (default to iPhone-style transport launcher, or respect direct URL hash)
       updateClockAndTick();
       renderSavedStops();
       renderGmbSavedStops();
       renderGmbRegionPills();
       renderLrtSavedStations();
       renderLrtFilterPills();
-      renderPlannerResults();
+      const rawHash = (window.location.hash || '').replace(/^#/, '');
+      const initialTab = ['home', 'planner', 'bus', 'gmb', 'mtr', 'lrt'].includes(rawHash) ? rawHash : 'home';
+      switchTab(initialTab, { skipHash: true });
       tryConnectLiveAPI();
       setInterval(updateClockAndTick, 1000);
     }
