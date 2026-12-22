@@ -213,26 +213,43 @@
 
           <!-- Origin Input -->
           <div class="space-y-1.5 relative">
-            <label for="input-origin" class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span>
-              出發地（港鐵站或地區）
-            </label>
-            <input id="input-origin" type="text" autocomplete="off" value="旺角 Mong Kok"
-              placeholder="輸入站名，例如：旺角、中環、沙田..."
-              class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-            <div id="ac-origin" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-56 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg"></div>
+            <div class="flex items-center justify-between gap-2">
+              <label for="input-origin" class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] inline-block"></span>
+                出發地（地點、商場、大廈、地址或車站）
+              </label>
+              <button id="btn-origin-gps" type="button"
+                class="text-[11px] px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-[var(--foreground)] font-medium transition-colors shrink-0"
+                title="使用瀏覽器 GPS 定位作為出發地">
+                📍 目前位置
+              </button>
+            </div>
+            <div class="relative">
+              <input id="input-origin" type="text" autocomplete="off" value="海港城 Harbour City"
+                placeholder="輸入任何香港地點，如海港城、朗豪坊、瑪麗醫院、街道地址..."
+                class="w-full px-3 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <button id="origin-clear" type="button"
+                class="absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5"
+                title="清除出發地">✕</button>
+            </div>
+            <div id="ac-origin" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg"></div>
           </div>
 
           <!-- Destination Input -->
           <div class="space-y-1.5 relative">
             <label for="input-dest" class="text-xs font-medium text-[var(--muted-foreground)] flex items-center gap-1.5">
               <span class="w-2.5 h-2.5 rounded-full bg-[var(--error)] inline-block"></span>
-              目的地（港鐵站或地區）
+              目的地（地點、商場、大廈、地址或車站）
             </label>
-            <input id="input-dest" type="text" autocomplete="off" value="銅鑼灣 Causeway Bay"
-              placeholder="輸入站名，例如：銅鑼灣、機場、屯門..."
-              class="w-full px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
-            <div id="ac-dest" class="hidden absolute left-0 right-0 top-full mt-1 z-20 max-h-56 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg"></div>
+            <div class="relative">
+              <input id="input-dest" type="text" autocomplete="off" value="時代廣場 Times Square"
+                placeholder="輸入目的地，如時代廣場、太平山頂、西貢、科學園、機場..."
+                class="w-full px-3 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <button id="dest-clear" type="button"
+                class="absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5"
+                title="清除目的地">✕</button>
+            </div>
+            <div id="ac-dest" class="hidden absolute left-0 right-0 top-full mt-1 z-30 max-h-72 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-lg"></div>
           </div>
 
           <!-- Strategy Filter -->
@@ -258,7 +275,7 @@
 
           <!-- Popular Quick Trips -->
           <div class="pt-3 border-t border-[var(--card-border)] space-y-2">
-            <div class="text-xs font-medium text-[var(--muted-foreground)]">熱門路線快選</div>
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">熱門地點路線快選</div>
             <div class="flex flex-wrap gap-1.5" id="quick-trips"></div>
           </div>
         </div>
@@ -266,8 +283,11 @@
         <!-- Right Results Panel -->
         <div class="lg:col-span-8 space-y-3 min-w-0">
           <div id="planner-summary-bar" class="flex flex-wrap items-center justify-between gap-2 px-1">
-            <div class="text-sm font-semibold text-[var(--foreground)]" id="planner-heading">建議行程方案</div>
-            <div class="text-xs text-[var(--muted-foreground)]" id="planner-meta">已綜合港鐵全網及巴士實時班次</div>
+            <div class="space-y-0.5 min-w-0">
+              <div class="text-sm font-semibold text-[var(--foreground)]" id="planner-heading">建議行程方案</div>
+              <div class="text-xs text-[var(--muted-foreground)]" id="planner-context"></div>
+            </div>
+            <div class="text-xs text-[var(--muted-foreground)] shrink-0" id="planner-meta">已綜合港鐵、巴士、小巴、輕鐵實時班次及步行接駁</div>
           </div>
           <div id="planner-results" class="space-y-3"></div>
         </div>
@@ -696,6 +716,44 @@
       WKS: { name: '烏溪沙', en: 'Wu Kai Sha', zone: 'NTE', x: 1054, y: 38, lp: 'r' }
     };
 
+    // Real WGS84 [lat, lng] coordinates for all 98 MTR stations
+    const MTR_COORDS = {
+      // HK Island
+      KET: [22.2812, 114.1289], HKU: [22.2840, 114.1356], SYP: [22.2859, 114.1426], SHW: [22.2869, 114.1516],
+      CEN: [22.2819, 114.1582], HOK: [22.2849, 114.1582], ADM: [22.2790, 114.1646], EXC: [22.2817, 114.1753],
+      WAC: [22.2775, 114.1731], CAB: [22.2803, 114.1851], TIH: [22.2827, 114.1918], FOH: [22.2882, 114.1936],
+      NOP: [22.2909, 114.2007], QUB: [22.2879, 114.2097], TAK: [22.2846, 114.2169], SWH: [22.2819, 114.2219],
+      SKW: [22.2791, 114.2291], HFC: [22.2768, 114.2398], CHW: [22.2647, 114.2371],
+      // South Island
+      OCP: [22.2487, 114.1743], WCH: [22.2482, 114.1682], LET: [22.2421, 114.1559], SOH: [22.2424, 114.1489],
+      // Kowloon Core
+      TST: [22.2974, 114.1722], ETS: [22.2956, 114.1754], AUS: [22.3049, 114.1665], KOW: [22.3049, 114.1615],
+      OLY: [22.3178, 114.1602], NAC: [22.3266, 114.1534], JOR: [22.3049, 114.1717], YMT: [22.3130, 114.1707],
+      MOK: [22.3193, 114.1694], PRE: [22.3245, 114.1683], SSP: [22.3307, 114.1622], CSW: [22.3354, 114.1563],
+      LCK: [22.3372, 114.1484], MEF: [22.3379, 114.1376], LAK: [22.3484, 114.1261], KWF: [22.3569, 114.1279],
+      KWH: [22.3632, 114.1312], TWH: [22.3709, 114.1249], TSW: [22.3736, 114.1177],
+      // East Kowloon + KTL + TKL
+      WHA: [22.3052, 114.1897], HOM: [22.3093, 114.1827], HUH: [22.3029, 114.1816], MKK: [22.3222, 114.1729],
+      SKM: [22.3320, 114.1686], KOT: [22.3369, 114.1761], LOF: [22.3381, 114.1872], WTS: [22.3418, 114.1938],
+      DIH: [22.3400, 114.2016], CHH: [22.3350, 114.2089], KOB: [22.3235, 114.2141], NTK: [22.3155, 114.2191],
+      KWT: [22.3122, 114.2264], LAT: [22.3067, 114.2330], YAT: [22.2977, 114.2372], TIK: [22.3043, 114.2526],
+      TKO: [22.3075, 114.2600], HAH: [22.3157, 114.2644], POA: [22.3226, 114.2581], LHP: [22.2957, 114.2688],
+      // Kai Tak / To Kwa Wan (TML)
+      TKW: [22.3173, 114.1876], SUW: [22.3257, 114.1870], KAT: [22.3304, 114.1995],
+      // Lantau / Airport
+      TSY: [22.3585, 114.1072], SUN: [22.3318, 114.0289], DIS: [22.3156, 114.0450], TUC: [22.2891, 113.9416],
+      AIR: [22.3159, 113.9367], AWE: [22.3216, 113.9411],
+      // New Territories West (TML)
+      TWW: [22.3687, 114.1097], KSR: [22.4348, 114.0634], YUL: [22.4461, 114.0352], LOP: [22.4478, 114.0252],
+      TIS: [22.4481, 114.0044], SIH: [22.4119, 113.9788], TUM: [22.3953, 113.9731],
+      // New Territories East (EAL & MOS TML)
+      HIK: [22.3646, 114.1714], TAW: [22.3730, 114.1786], SHT: [22.3826, 114.1877], FOT: [22.3954, 114.1983],
+      RAC: [22.3989, 114.2030], UNI: [22.4133, 114.2102], TAP: [22.4446, 114.1704], TWO: [22.4510, 114.1614],
+      FAN: [22.4922, 114.1388], SHS: [22.5011, 114.1280], LOW: [22.5283, 114.1133], LMC: [22.5145, 114.0658],
+      CKT: [22.3749, 114.1862], STW: [22.3772, 114.1948], CIO: [22.3828, 114.2036], SHM: [22.3879, 114.2084],
+      TSH: [22.4088, 114.2230], HEO: [22.4177, 114.2258], MOS: [22.4249, 114.2314], WKS: [22.4289, 114.2439]
+    };
+
     // Custom longer segment runtimes (minutes) for realism; default is 2.2 min
     const SPECIAL_SEG_TIMES = {
       'ADM-TST': 3.5, 'ADM-EXC': 2.0, 'EXC-HUH': 4.5, 'QUB-YAT': 5.0,
@@ -820,6 +878,36 @@
       530: { id: 530, code: 'WEP', name: '濕地公園', en: 'Wetland Park', zone: '5A', mtr: null },
       540: { id: 540, code: 'THE', name: '天恒', en: 'Tin Heng', alias: '天恆', zone: '5A', mtr: null },
       550: { id: 550, code: 'TYA', name: '天逸', en: 'Tin Yat', zone: '5A', mtr: null }
+    };
+
+    // Real WGS84 [lat, lng] coordinates for all 68 Light Rail stations
+    const LRT_COORDS = {
+      // Zone 1
+      1: [22.3727, 113.9665], 10: [22.3746, 113.9612], 15: [22.3775, 113.9616], 20: [22.3812, 113.9631],
+      30: [22.3849, 113.9652], 240: [22.3752, 113.9682], 250: [22.3788, 113.9698], 260: [22.3834, 113.9729],
+      265: [22.3863, 113.9746], 920: [22.3801, 113.9765],
+      // Zone 2
+      40: [22.3894, 113.9672], 50: [22.3935, 113.9677], 60: [22.3965, 113.9693], 70: [22.3982, 113.9733],
+      75: [22.4008, 113.9756], 80: [22.4046, 113.9763], 170: [22.4063, 113.9671], 180: [22.4021, 113.9666],
+      190: [22.3991, 113.9658], 200: [22.4001, 113.9696], 212: [22.4065, 113.9718], 220: [22.4043, 113.9731],
+      230: [22.4034, 113.9752], 270: [22.3887, 113.9755], 275: [22.3866, 113.9738], 280: [22.3916, 113.9747],
+      295: [22.3951, 113.9731], 300: [22.3948, 113.9765], 310: [22.3973, 113.9781], 320: [22.4007, 113.9787],
+      330: [22.4045, 113.9787],
+      // Zone 3
+      90: [22.4084, 113.9772], 100: [22.4119, 113.9788], 110: [22.4113, 113.9739], 120: [22.4083, 113.9721],
+      130: [22.4079, 113.9691], 140: [22.4086, 113.9647], 150: [22.4066, 113.9636], 160: [22.4083, 113.9628],
+      340: [22.4083, 113.9799], 350: [22.4192, 113.9822], 360: [22.4241, 113.9862], 370: [22.4285, 113.9901],
+      // Zone 4
+      380: [22.4337, 113.9963], 390: [22.4384, 114.0054], 400: [22.4420, 114.0121], 425: [22.4446, 114.0051],
+      430: [22.4481, 114.0044], 435: [22.4522, 114.0052], 445: [22.4502, 114.0031], 448: [22.4534, 114.0010],
+      450: [22.4547, 114.0041], 455: [22.4576, 114.0050], 460: [22.4557, 113.9990], 490: [22.4581, 114.0012],
+      500: [22.4598, 114.0036],
+      // Zone 5
+      560: [22.4445, 114.0195], 570: [22.4443, 114.0243], 580: [22.4443, 114.0273], 590: [22.4443, 114.0303],
+      600: [22.4454, 114.0352],
+      // Zone 5A
+      468: [22.4614, 113.9969], 480: [22.4638, 113.9985], 510: [22.4622, 114.0023], 520: [22.4658, 114.0046],
+      530: [22.4694, 114.0055], 540: [22.4686, 114.0005], 550: [22.4665, 113.9984]
     };
 
     const LRT_ROUTES = [
@@ -1463,12 +1551,271 @@
     ];
 
     // =========================================================================
+    // 2C. HONG KONG PLACES & LANDMARKS DIRECTORY (120+ POP. DESTINATIONS)
+    //     Supports malls, hospitals, universities, attractions, business parks,
+    //     piers, border ports, non-MTR communities, and major housing estates
+    // =========================================================================
+    const HK_PLACES = [
+      // Malls & Shopping Areas (商場)
+      { id: 'place-harbour-city', name: '海港城', en: 'Harbour City', category: '商場', district: '尖沙咀', lat: 22.2950, lng: 114.1684, mtrHint: 'TST', aliases: ['廣東道', '海運大廈', '海洋中心', '港威商場', 'harbour city'] },
+      { id: 'place-k11-musea', name: 'K11 MUSEA', en: 'K11 MUSEA / Victoria Dockside', category: '商場', district: '尖沙咀', lat: 22.2943, lng: 114.1743, mtrHint: 'ETS', aliases: ['k11 musea', 'victoria dockside', '尖東k11'] },
+      { id: 'place-k11-art', name: 'K11 購物藝術館', en: 'K11 Art Mall', category: '商場', district: '尖沙咀', lat: 22.2977, lng: 114.1737, mtrHint: 'TST', aliases: ['k11', '河內道'] },
+      { id: 'place-the-one', name: 'The ONE', en: 'The ONE', category: '商場', district: '尖沙咀', lat: 22.2998, lng: 114.1727, mtrHint: 'TST', aliases: ['the one', '彌敦道100號'] },
+      { id: 'place-isquare', name: 'iSQUARE 國際廣場', en: 'iSQUARE', category: '商場', district: '尖沙咀', lat: 22.2968, lng: 114.1720, mtrHint: 'TST', aliases: ['isquare', '國際廣場'] },
+      { id: 'place-langham-place', name: '朗豪坊', en: 'Langham Place', category: '商場', district: '旺角', lat: 22.3182, lng: 114.1686, mtrHint: 'MOK', aliases: ['langham', '亞皆老街8號', '砵蘭街'] },
+      { id: 'place-moko', name: 'MOKO 新世紀廣場', en: 'MOKO', category: '商場', district: '旺角東', lat: 22.3226, lng: 114.1727, mtrHint: 'MKK', aliases: ['moko', '新世紀廣場', '旺角東商場'] },
+      { id: 'place-times-square', name: '時代廣場', en: 'Times Square', category: '商場', district: '銅鑼灣', lat: 22.2782, lng: 114.1822, mtrHint: 'CAB', aliases: ['times square', '勿地臣街'] },
+      { id: 'place-sogo', name: '崇光百貨 SOGO', en: 'SOGO Causeway Bay', category: '商場', district: '銅鑼灣', lat: 22.2804, lng: 114.1846, mtrHint: 'CAB', aliases: ['sogo', '崇光', '東角中心'] },
+      { id: 'place-hysan', name: '希慎廣場', en: 'Hysan Place', category: '商場', district: '銅鑼灣', lat: 22.2799, lng: 114.1838, mtrHint: 'CAB', aliases: ['hysan', '誠品銅鑼灣', '軒尼詩道500號'] },
+      { id: 'place-lee-garden', name: '利園一期／利園', en: 'Lee Gardens', category: '商場', district: '銅鑼灣', lat: 22.2784, lng: 114.1847, mtrHint: 'CAB', aliases: ['利園', 'lee garden'] },
+      { id: 'place-pacific-place', name: '太古廣場', en: 'Pacific Place', category: '商場', district: '金鐘', lat: 22.2775, lng: 114.1654, mtrHint: 'ADM', aliases: ['pacific place', 'pp', '金鐘道88號'] },
+      { id: 'place-ifc', name: 'IFC 國際金融中心', en: 'ifc mall', category: '商場', district: '中環', lat: 22.2855, lng: 114.1582, mtrHint: 'HOK', aliases: ['ifc', '國際金融中心', '二期'] },
+      { id: 'place-landmark', name: '置地廣場', en: 'LANDMARK', category: '商場', district: '中環', lat: 22.2814, lng: 114.1583, mtrHint: 'CEN', aliases: ['landmark', '置地'] },
+      { id: 'place-elements', name: '圓方 ELEMENTS', en: 'ELEMENTS', category: '商場', district: '九龍站', lat: 22.3046, lng: 114.1615, mtrHint: 'KOW', aliases: ['elements', '圓方', '環球貿易廣場', 'icc', '天際100'] },
+      { id: 'place-festival-walk', name: '又一城', en: 'Festival Walk', category: '商場', district: '九龍塘', lat: 22.3373, lng: 114.1745, mtrHint: 'KOT', aliases: ['festival walk', '達之路80號'] },
+      { id: 'place-new-town-plaza', name: '新城市廣場', en: 'New Town Plaza', category: '商場', district: '沙田', lat: 22.3818, lng: 114.1886, mtrHint: 'SHT', aliases: ['new town plaza', '沙田廣場', '沙田市中心'] },
+      { id: 'place-the-wai', name: '圍方 The Wai', en: 'The Wai', category: '商場', district: '大圍', lat: 22.3728, lng: 114.1794, mtrHint: 'TAW', aliases: ['the wai', '圍方', '大圍商場'] },
+      { id: 'place-apm', name: 'apm 創紀之城', en: 'apm Kwun Tong', category: '商場', district: '觀塘', lat: 22.3122, lng: 114.2252, mtrHint: 'KWT', aliases: ['apm', '創紀之城', '創紀之城5期'] },
+      { id: 'place-telford-plaza', name: '德福廣場', en: 'Telford Plaza', category: '商場', district: '九龍灣', lat: 22.3230, lng: 114.2136, mtrHint: 'KOB', aliases: ['telford', '德福', '德福花園商場'] },
+      { id: 'place-megabox', name: 'MegaBox', en: 'MegaBox', category: '商場', district: '九龍灣', lat: 22.3198, lng: 114.2085, mtrHint: 'KOB', aliases: ['megabox', '宏照道38號', '企業廣場'], feeders: [{ mode: 'BUS', route: '641', mtr: ['KOB'], rideMin: 6, fare: 6.1, note: '九龍灣站免費穿梭巴或步行約 10 分鐘' }] },
+      { id: 'place-cityplaza', name: '太古城中心', en: 'Cityplaza', category: '商場', district: '太古', lat: 22.2862, lng: 114.2175, mtrHint: 'TAK', aliases: ['cityplaza', '太古城商場'] },
+      { id: 'place-plaza-hollywood', name: '荷里活廣場', en: 'Plaza Hollywood', category: '商場', district: '鑽石山', lat: 22.3404, lng: 114.2020, mtrHint: 'DIH', aliases: ['hollywood', '荷里活'] },
+      { id: 'place-olympian-city', name: '奧海城', en: 'Olympian City', category: '商場', district: '奧運', lat: 22.3173, lng: 114.1619, mtrHint: 'OLY', aliases: ['olympian city', '奧海城2期', '海庭道'] },
+      { id: 'place-airside', name: 'AIRSIDE 啟德', en: 'AIRSIDE', category: '商場', district: '啟德', lat: 22.3309, lng: 114.1981, mtrHint: 'KAT', aliases: ['airside', '協調道2號', '啟德商場'] },
+      { id: 'place-sogo-kaitak', name: '啟德雙子匯 The Twins', en: 'The Twins Kai Tak', category: '商場', district: '啟德', lat: 22.3301, lng: 114.1966, mtrHint: 'KAT', aliases: ['the twins', '雙子匯', '啟德sogo'] },
+      { id: 'place-v-walk', name: 'V Walk', en: 'V Walk', category: '商場', district: '南昌', lat: 22.3267, lng: 114.1536, mtrHint: 'NAC', aliases: ['v walk', '深旺道28號'] },
+      { id: 'place-yoho-mall', name: '形點 YOHO MALL', en: 'YOHO MALL', category: '商場', district: '元朗', lat: 22.4455, lng: 114.0355, mtrHint: 'YUL', aliases: ['yoho', '形點', 'yoho mall i', '元朗形點'] },
+      { id: 'place-tm-town-plaza', name: '屯門市廣場', en: 'Tuen Mun Town Plaza', category: '商場', district: '屯門', lat: 22.3929, lng: 113.9765, mtrHint: 'TUM', lrtId: 280, aliases: ['tmtp', '屯門廣場', '市中心', '屯市'] },
+      { id: 'place-v-city', name: 'V city', en: 'V city', category: '商場', district: '屯門', lat: 22.3956, lng: 113.9734, mtrHint: 'TUM', lrtId: 295, aliases: ['v city', '鄉事會路83號'] },
+      { id: 'place-citygate', name: '東薈城名店倉', en: 'Citygate Outlets', category: '商場', district: '東涌', lat: 22.2896, lng: 113.9408, mtrHint: 'TUC', aliases: ['citygate', '東薈城', 'outlets'] },
+      { id: 'place-dpark', name: '愉景新城 D·PARK', en: 'D·PARK', category: '商場', district: '荃灣', lat: 22.3716, lng: 114.1117, mtrHint: 'TSW', aliases: ['dpark', 'd park', '愉景新城'] },
+      { id: 'place-citywalk', name: '荃新天地', en: 'Citywalk', category: '商場', district: '荃灣', lat: 22.3695, lng: 114.1137, mtrHint: 'TWW', aliases: ['citywalk', '楊屋道'] },
+      { id: 'place-tw-plaza', name: '荃灣廣場', en: 'Tsuen Wan Plaza', category: '商場', district: '荃灣', lat: 22.3709, lng: 114.1114, mtrHint: 'TWW', aliases: ['tsuen wan plaza', '大壩街'] },
+      { id: 'place-metroplaza', name: '新都會廣場', en: 'Metroplaza', category: '商場', district: '葵芳', lat: 22.3574, lng: 114.1264, mtrHint: 'KWF', aliases: ['metroplaza', '葵芳廣場'] },
+      { id: 'place-tai-po-mega', name: '大埔超級城', en: 'Tai Po Mega Mall', category: '商場', district: '大埔', lat: 22.4517, lng: 114.1695, mtrHint: 'TAP', aliases: ['mega mall', '大埔中心'], feeders: [{ mode: 'BUS', route: 'K12', mtr: ['TAP'], rideMin: 6, fare: 5.0, note: '大埔墟站乘 K12 / 步行約 10 分鐘' }] },
+      { id: 'place-landmark-north', name: '上水廣場', en: 'Landmark North', category: '商場', district: '上水', lat: 22.5025, lng: 114.1282, mtrHint: 'SHS', aliases: ['landmark north', '龍琛路'] },
+      { id: 'place-popcorn', name: 'PopCorn／將軍澳中心', en: 'PopCorn / Park Central', category: '商場', district: '將軍澳', lat: 22.3075, lng: 114.2597, mtrHint: 'TKO', aliases: ['popcorn', '將軍澳中心', 'park central'] },
+      { id: 'place-metro-city', name: '新都城中心', en: 'Metro City Plaza', category: '商場', district: '寶琳', lat: 22.3229, lng: 114.2584, mtrHint: 'POA', aliases: ['mcp', '新都城', 'metro city'] },
+      { id: 'place-whampoa-world', name: '黃埔天地', en: 'The Whampoa', category: '商場', district: '黃埔', lat: 22.3051, lng: 114.1897, mtrHint: 'WHA', aliases: ['黃埔號', '聚寶坊', 'the whampoa'] },
+      { id: 'place-lee-tung-ave', name: '利東街', en: 'Lee Tung Avenue', category: '商場', district: '灣仔', lat: 22.2756, lng: 114.1720, mtrHint: 'WAC', aliases: ['囍帖街', 'lee tung avenue'] },
+      { id: 'place-flower-market', name: '旺角花墟', en: 'Flower Market Road', category: '商場', district: '太子／旺角', lat: 22.3247, lng: 114.1711, mtrHint: 'PRE', aliases: ['花墟', '雀仔街', '金魚街'] },
+      { id: 'place-ladies-market', name: '女人街（通菜街）', en: 'Ladies Market (Tung Choi St)', category: '商場', district: '旺角', lat: 22.3189, lng: 114.1704, mtrHint: 'MOK', aliases: ['女人街', '通菜街', '波鞋街', '花園街', '先達'] },
+      { id: 'place-temple-street', name: '廟街夜市', en: 'Temple Street Night Market', category: '商場', district: '佐敦／油麻地', lat: 22.3058, lng: 114.1701, mtrHint: 'JOR', aliases: ['廟街', '男人街'] },
+      { id: 'place-apliu-street', name: '鴨寮街', en: 'Apliu Street', category: '商場', district: '深水埗', lat: 22.3298, lng: 114.1618, mtrHint: 'SSP', aliases: ['鴨寮街', '黃金電腦商場', '高登'] },
+      { id: 'place-yoho-mix', name: 'YOHO MIX 元點', en: 'YOHO MIX', category: '商場', district: '元朗', lat: 22.4468, lng: 114.0345, mtrHint: 'YUL', aliases: ['yoho mix', '元點'] },
+      { id: 'place-mostown', name: 'MOSTown 新港城中心', en: 'MOSTown', category: '商場', district: '馬鞍山', lat: 22.4244, lng: 114.2316, mtrHint: 'MOS', aliases: ['mostown', '新港城'] },
+
+      // Hospitals (醫院)
+      { id: 'place-qmh', name: '瑪麗醫院', en: 'Queen Mary Hospital', category: '醫院', district: '薄扶林', lat: 22.2704, lng: 114.1310, aliases: ['qmh', '薄扶林道102號', '瑪麗'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '54', mtr: ['CEN', 'SYP', 'HKU'], rideMin: 12, fare: 7.0, note: '由中環碼頭／香港大學站開出直達醫院' },
+        { mode: 'BUS', route: '970', mtr: ['MOK', 'YMT', 'JOR'], rideMin: 26, fare: 13.0, note: '經西隧往薄扶林道瑪麗醫院' },
+        { mode: 'BUS', route: '4', mtr: ['CEN'], rideMin: 18, fare: 6.4, note: '中環交易廣場直達瑪麗醫院' }
+      ] },
+      { id: 'place-qeh', name: '伊利沙伯醫院', en: 'Queen Elizabeth Hospital', category: '醫院', district: '佐敦／油麻地', lat: 22.3091, lng: 114.1753, mtrHint: 'JOR', aliases: ['qeh', '伊院', '加士居道30號'] },
+      { id: 'place-pwh', name: '威爾斯親王醫院', en: 'Prince of Wales Hospital', category: '醫院', district: '沙田', lat: 22.3797, lng: 114.2016, mtrHint: 'CIO', aliases: ['pwh', '威院', '銀城街30號'] },
+      { id: 'place-tmh', name: '屯門醫院', en: 'Tuen Mun Hospital', category: '醫院', district: '屯門', lat: 22.4084, lng: 113.9762, lrtId: 90, aliases: ['tmh', '青松觀路23號'], feeders: [{ mode: 'BUS', route: 'K54', mtr: ['SIH'], rideMin: 6, fare: 5.0, note: '兆康站轉乘輕鐵 610/751 到屯門醫院站' }] },
+      { id: 'place-pyneh', name: '東區尤德夫人那打素醫院', en: 'Pamela Youde Nethersole Eastern Hospital', category: '醫院', district: '柴灣', lat: 22.2696, lng: 114.2361, mtrHint: 'CHW', aliases: ['東區醫院', 'pyneh', '樂民道3號'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '48M', mtr: ['CHW'], rideMin: 6, fare: 4.5, note: '柴灣站轉乘專線小巴 48M' },
+        { mode: 'BUS', route: '82', mtr: ['CHW'], rideMin: 7, fare: 5.1, note: '柴灣站轉乘城巴 82' }
+      ] },
+      { id: 'place-uch', name: '基督教聯合醫院', en: 'United Christian Hospital', category: '醫院', district: '觀塘', lat: 22.3230, lng: 114.2277, aliases: ['聯合醫院', 'uch', '協和街130號'], feeders: [
+        { mode: 'GMB', region: 'KLN', route: '50', mtr: ['KWT'], rideMin: 8, fare: 5.0, note: '觀塘站轉乘小巴 50 直達醫院' },
+        { mode: 'BUS', route: '11C', mtr: ['KWT'], rideMin: 10, fare: 6.1, note: '觀塘站乘九巴 11C 協和街落車' }
+      ] },
+      { id: 'place-pmh', name: '瑪嘉烈醫院', en: 'Princess Margaret Hospital', category: '醫院', district: '荔景／葵涌', lat: 22.3401, lng: 114.1342, mtrHint: 'LAK', aliases: ['pmh', '瑪嘉烈'] },
+      { id: 'place-kwh', name: '廣華醫院', en: 'Kwong Wah Hospital', category: '醫院', district: '油麻地', lat: 22.3150, lng: 114.1722, mtrHint: 'YMT', aliases: ['kwh', '窩打老道25號'] },
+      { id: 'place-tkoh', name: '將軍澳醫院', en: 'Tseung Kwan O Hospital', category: '醫院', district: '坑口', lat: 22.3179, lng: 114.2699, mtrHint: 'HAH', aliases: ['tkoh', '寶寧里2號'] },
+      { id: 'place-cmc', name: '明愛醫院', en: 'Caritas Medical Centre', category: '醫院', district: '長沙灣', lat: 22.3413, lng: 114.1522, mtrHint: 'CSW', aliases: ['cmc', '永康街111號'] },
+      { id: 'place-ych', name: '仁濟醫院', en: 'Yan Chai Hospital', category: '醫院', district: '荃灣', lat: 22.3694, lng: 114.1197, mtrHint: 'TSW', aliases: ['ych', '仁濟街'] },
+      { id: 'place-rh', name: '律敦治醫院', en: 'Ruttonjee Hospital', category: '醫院', district: '灣仔', lat: 22.2759, lng: 114.1753, mtrHint: 'WAC', aliases: ['律敦治', '皇后大道東266號'] },
+      { id: 'place-hksh', name: '養和醫院', en: 'Hong Kong Sanatorium & Hospital', category: '醫院', district: '跑馬地', lat: 22.2691, lng: 114.1833, mtrHint: 'CAB', aliases: ['養和', 'hksh', '山村道2號'] },
+      { id: 'place-poh', name: '博愛醫院', en: 'Pok Oi Hospital', category: '醫院', district: '元朗', lat: 22.4454, lng: 114.0419, mtrHint: 'YUL', aliases: ['博愛', 'poh', '坳頭'] },
+      { id: 'place-ndh', name: '北區醫院', en: 'North District Hospital', category: '醫院', district: '上水', lat: 22.4970, lng: 114.1243, mtrHint: 'SHS', aliases: ['北區醫院', 'ndh', '保健路9號'] },
+      { id: 'place-ahnh', name: '雅麗氏何妙齡那打素醫院', en: 'Alice Ho Miu Ling Nethersole Hospital', category: '醫院', district: '大埔', lat: 22.4586, lng: 114.1748, mtrHint: 'TAP', aliases: ['大埔那打素醫院', '那打素', 'ahnh'] },
+      { id: 'place-tswh', name: '天水圍醫院', en: 'Tin Shui Wai Hospital', category: '醫院', district: '天水圍', lat: 22.4586, lng: 113.9958, lrtId: 468, aliases: ['tswh', '天壇街11號'], feeders: [{ mode: 'BUS', route: 'K76', mtr: ['TIS'], rideMin: 12, fare: 5.0, note: '天水圍站乘港鐵巴士 K76 或輕鐵到頌富站' }] },
+      { id: 'place-nlth', name: '北大嶼山醫院', en: 'North Lantau Hospital', category: '醫院', district: '東涌', lat: 22.2819, lng: 113.9393, mtrHint: 'TUC', aliases: ['nlth', '松仁路8號'] },
+      { id: 'place-hkch', name: '香港兒童醫院', en: 'Hong Kong Children\'s Hospital', category: '醫院', district: '啟德', lat: 22.3168, lng: 114.2089, aliases: ['兒童醫院', '承昌道1號'], feeders: [{ mode: 'GMB', region: 'KLN', route: '86', mtr: ['KOB'], rideMin: 10, fare: 5.5, note: '九龍灣站乘小巴 86 直達' }] },
+
+      // Universities (大學)
+      { id: 'place-hku', name: '香港大學', en: 'The University of Hong Kong', category: '大學', district: '薄扶林', lat: 22.2830, lng: 114.1371, mtrHint: 'HKU', aliases: ['hku', '港大', '薄扶林道'] },
+      { id: 'place-cuhk', name: '香港中文大學', en: 'The Chinese University of Hong Kong', category: '大學', district: '沙田馬料水', lat: 22.4196, lng: 114.2068, mtrHint: 'UNI', aliases: ['cuhk', '中大', '馬料水'] },
+      { id: 'place-hkust', name: '香港科技大學', en: 'HKUST', category: '大學', district: '清水灣', lat: 22.3364, lng: 114.2655, aliases: ['ust', 'hkust', '科大', '清水灣道'], feeders: [
+        { mode: 'GMB', region: 'NT', route: '11', mtr: ['CHH'], rideMin: 18, fare: 8.6, note: '彩虹站轉乘小巴 11 直達科大北門' },
+        { mode: 'GMB', region: 'NT', route: '11M', mtr: ['HAH'], rideMin: 14, fare: 6.4, note: '坑口站轉乘小巴 11M 直達科大' },
+        { mode: 'BUS', route: '91M', mtr: ['DIH', 'POA'], rideMin: 22, fare: 7.5, note: '鑽石山／寶琳站乘九巴 91M 直達科大' }
+      ] },
+      { id: 'place-polyu', name: '香港理工大學', en: 'PolyU', category: '大學', district: '紅磡', lat: 22.3042, lng: 114.1799, mtrHint: 'HUH', aliases: ['polyu', '理大', '紅磡育才道'] },
+      { id: 'place-cityu', name: '香港城市大學', en: 'CityU', category: '大學', district: '九龍塘', lat: 22.3364, lng: 114.1725, mtrHint: 'KOT', aliases: ['cityu', '城大', '達之路83號'] },
+      { id: 'place-hkbu', name: '香港浸會大學', en: 'HKBU', category: '大學', district: '九龍塘', lat: 22.3407, lng: 114.1799, mtrHint: 'KOT', aliases: ['hkbu', '浸大', '浸會大學道'] },
+      { id: 'place-lu', name: '嶺南大學', en: 'Lingnan University', category: '大學', district: '屯門', lat: 22.4102, lng: 113.9826, mtrHint: 'SIH', aliases: ['lingnan', '嶺大', '青山公路嶺南段'] },
+      { id: 'place-eduhk', name: '香港教育大學', en: 'EdUHK', category: '大學', district: '大埔', lat: 22.4673, lng: 114.1945, aliases: ['eduhk', '教大', '露屏路10號'], feeders: [
+        { mode: 'BUS', route: '74K', mtr: ['TAP'], rideMin: 18, fare: 6.1, note: '大埔墟站乘九巴 74K 直達教大' },
+        { mode: 'GMB', region: 'NT', route: '26', mtr: ['TAP'], rideMin: 16, fare: 7.4, note: '大埔墟站乘小巴 26 直達教大' }
+      ] },
+      { id: 'place-hkmu', name: '香港都會大學', en: 'HKMU', category: '大學', district: '何文田', lat: 22.3163, lng: 114.1799, mtrHint: 'HOM', aliases: ['hkmu', '都大', 'ouhk', '公開大學', '牧愛街'] },
+      { id: 'place-hksyu', name: '香港樹仁大學', en: 'Hong Kong Shue Yan University', category: '大學', district: '寶馬山／北角', lat: 22.2863, lng: 114.1976, mtrHint: 'FOH', aliases: ['hksyu', '樹仁', '慧翠道10號'] },
+      { id: 'place-hsuhk', name: '香港恒生大學', en: 'HSUHK', category: '大學', district: '沙田小瀝源', lat: 22.3799, lng: 114.2121, mtrHint: 'CIO', aliases: ['hsuhk', '恒大', '恒生大學', '小瀝源'] },
+
+      // Attractions & Major Venues (景點)
+      { id: 'place-the-peak', name: '太平山頂', en: 'The Peak', category: '景點', district: '山頂', lat: 22.2759, lng: 114.1455, aliases: ['山頂', '山頂廣場', '凌霄閣', 'the peak', 'peak galleria', '太平山'], feeders: [
+        { mode: 'BUS', route: '15', mtr: ['CEN', 'ADM'], rideMin: 35, fare: 12.1, note: '中環5號碼頭／金鐘太古廣場乘城巴 15 直達山頂' },
+        { mode: 'GMB', region: 'HKI', route: '1', mtr: ['HOK', 'CEN'], rideMin: 25, fare: 11.8, note: '香港站／中環交易廣場乘小巴 1 號直達山頂' }
+      ] },
+      { id: 'place-west-kowloon', name: '西九文化區（M+／香港故宮）', en: 'West Kowloon Cultural District', category: '景點', district: '西九龍', lat: 22.3010, lng: 114.1563, mtrHint: 'KOW', aliases: ['m+', '故宮', '香港故宮', '西九', 'west kowloon', '戲曲中心', '藝術公園'], feeders: [
+        { mode: 'GMB', region: 'KLN', route: 'CX1', mtr: ['KOW'], rideMin: 6, fare: 4.5, note: '九龍站乘專線小巴 CX1 或步行約 10 分鐘' },
+        { mode: 'BUS', route: '296D', mtr: ['KOW', 'AUS'], rideMin: 8, fare: 10.6, note: '九龍站／柯士甸站可轉乘 296D 往西九' }
+      ] },
+      { id: 'place-disneyland', name: '香港迪士尼樂園', en: 'Hong Kong Disneyland', category: '景點', district: '大嶼山竹篙灣', lat: 22.3130, lng: 114.0413, mtrHint: 'DIS', aliases: ['迪士尼', 'disneyland', 'disney'] },
+      { id: 'place-ocean-park', name: '香港海洋公園', en: 'Ocean Park Hong Kong', category: '景點', district: '南區', lat: 22.2467, lng: 114.1757, mtrHint: 'OCP', aliases: ['海洋公園', 'ocean park', '水上樂園'] },
+      { id: 'place-kaitak-sports-park', name: '啟德體育園', en: 'Kai Tak Sports Park', category: '景點', district: '啟德', lat: 22.3238, lng: 114.1972, mtrHint: 'KAT', aliases: ['啟德體育園', '啟德主場館', 'kai tak sports park', 'ktsp'] },
+      { id: 'place-kaitak-cruise', name: '啟德郵輪碼頭', en: 'Kai Tak Cruise Terminal', category: '景點', district: '啟德', lat: 22.3067, lng: 114.2128, aliases: ['郵輪碼頭', 'cruise terminal', '承豐道33號'], feeders: [
+        { mode: 'BUS', route: '5R', mtr: ['KOB', 'NTK', 'KWT'], rideMin: 18, fare: 7.5, note: '九龍灣／牛頭角／觀塘站乘九巴 5R 直達' },
+        { mode: 'GMB', region: 'KLN', route: '86', mtr: ['KOB'], rideMin: 15, fare: 5.5, note: '九龍灣站乘小巴 86 直達郵輪碼頭' }
+      ] },
+      { id: 'place-hk-coliseum', name: '香港體育館（紅館）', en: 'Hong Kong Coliseum', category: '景點', district: '紅磡', lat: 22.3016, lng: 114.1822, mtrHint: 'HUH', aliases: ['紅館', 'coliseum', '香港體育館'] },
+      { id: 'place-hkcec', name: '香港會議展覽中心', en: 'HKCEC', category: '景點', district: '灣仔', lat: 22.2833, lng: 114.1731, mtrHint: 'EXC', aliases: ['會展', 'hkcec', '金紫荊廣場'] },
+      { id: 'place-victoria-park', name: '維多利亞公園', en: 'Victoria Park', category: '景點', district: '銅鑼灣／天后', lat: 22.2824, lng: 114.1887, mtrHint: 'CAB', aliases: ['維園', 'victoria park'] },
+      { id: 'place-kowloon-park', name: '九龍公園', en: 'Kowloon Park', category: '景點', district: '尖沙咀', lat: 22.3005, lng: 114.1704, mtrHint: 'TST', aliases: ['kowloon park', '九龍公園游泳池'] },
+      { id: 'place-hk-park', name: '香港公園', en: 'Hong Kong Park', category: '景點', district: '金鐘', lat: 22.2775, lng: 114.1614, mtrHint: 'ADM', aliases: ['hong kong park', '茶具文物館'] },
+      { id: 'place-hk-cultural', name: '香港文化中心／太空館', en: 'HK Cultural Centre / Space Museum', category: '景點', district: '尖沙咀', lat: 22.2938, lng: 114.1702, mtrHint: 'TST', aliases: ['文化中心', '太空館', '香港藝術館', '鐘樓', '星光大道'] },
+      { id: 'place-hk-science-museum', name: '香港科學館／歷史博物館', en: 'HK Science Museum', category: '景點', district: '尖沙咀東', lat: 22.3011, lng: 114.1776, mtrHint: 'ETS', aliases: ['科學館', '歷史博物館', 'science museum'] },
+      { id: 'place-repulse-bay', name: '淺水灣', en: 'Repulse Bay', category: '景點', district: '南區', lat: 22.2367, lng: 114.1972, aliases: ['repulse bay', '淺水灣泳灘', 'the pulse'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '40', mtr: ['CAB', 'OCP'], rideMin: 18, fare: 10.6, note: '銅鑼灣登龍街／海洋公園站乘小巴 40' },
+        { mode: 'BUS', route: '6', mtr: ['CEN', 'ADM'], rideMin: 25, fare: 9.8, note: '中環交易廣場／金鐘乘城巴 6 號' },
+        { mode: 'BUS', route: '260', mtr: ['CEN'], rideMin: 22, fare: 12.1, note: '中環交易廣場乘特快城巴 260' }
+      ] },
+      { id: 'place-stanley', name: '赤柱市集', en: 'Stanley Market', category: '景點', district: '南區赤柱', lat: 22.2186, lng: 114.2124, aliases: ['赤柱', 'stanley', '美利樓', '赤柱廣場'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '40', mtr: ['CAB', 'OCP'], rideMin: 28, fare: 12.2, note: '銅鑼灣登龍街乘小巴 40 直達赤柱' },
+        { mode: 'BUS', route: '6', mtr: ['CEN', 'ADM'], rideMin: 40, fare: 9.8, note: '中環交易廣場乘城巴 6 號往赤柱' },
+        { mode: 'BUS', route: '260', mtr: ['CEN'], rideMin: 32, fare: 12.1, note: '中環交易廣場乘特快城巴 260 往赤柱' }
+      ] },
+      { id: 'place-sai-kung', name: '西貢市中心', en: 'Sai Kung Town Centre', category: '景點', district: '西貢區', lat: 22.3814, lng: 114.2731, aliases: ['西貢', 'sai kung', '西貢碼頭', '西貢公眾碼頭'], feeders: [
+        { mode: 'GMB', region: 'NT', route: '101M', mtr: ['HAH'], rideMin: 22, fare: 10.6, note: '坑口站轉乘專線小巴 101M 直達西貢' },
+        { mode: 'GMB', region: 'NT', route: '1', mtr: ['KOB', 'CHH'], rideMin: 28, fare: 10.6, note: '九龍灣德福／彩虹站乘小巴 1 號往西貢' },
+        { mode: 'BUS', route: '92', mtr: ['DIH'], rideMin: 35, fare: 7.5, note: '鑽石山站乘九巴 92 往西貢市中心' }
+      ] },
+      { id: 'place-wetland-park', name: '香港濕地公園', en: 'Hong Kong Wetland Park', category: '景點', district: '天水圍', lat: 22.4694, lng: 114.0055, lrtId: 530, aliases: ['濕地公園', 'wetland park'] },
+      { id: 'place-ngong-ping', name: '昂坪 360／天壇大佛', en: 'Ngong Ping 360 / Big Buddha', category: '景點', district: '大嶼山', lat: 22.2564, lng: 113.9035, aliases: ['昂坪', '天壇大佛', '寶蓮禪寺', 'ngong ping', 'big buddha'], feeders: [
+        { mode: 'NLB', route: '23', mtr: ['TUC'], rideMin: 45, fare: 21.6, note: '東涌站乘新大嶼山巴士 23 或昂坪纜車' }
+      ] },
+      { id: 'place-tai-o', name: '大澳', en: 'Tai O Fishing Village', category: '景點', district: '大嶼山', lat: 22.2535, lng: 113.8622, aliases: ['tai o', '大澳棚屋', '大澳漁村'], feeders: [
+        { mode: 'NLB', route: '11', mtr: ['TUC'], rideMin: 50, fare: 16.4, note: '東涌站乘新大嶼山巴士 11 直達大澳' }
+      ] },
+      { id: 'place-hv-racecourse', name: '跑馬地馬場', en: 'Happy Valley Racecourse', category: '景點', district: '跑馬地', lat: 22.2730, lng: 114.1820, mtrHint: 'CAB', aliases: ['跑馬地', 'happy valley', '馬場跑馬地'] },
+      { id: 'place-st-racecourse', name: '沙田馬場', en: 'Sha Tin Racecourse', category: '景點', district: '沙田', lat: 22.3999, lng: 114.2054, mtrHint: 'RAC', aliases: ['sha tin racecourse', '彭福公園'] },
+      { id: 'place-tai-kwun', name: '大館', en: 'Tai Kwun', category: '景點', district: '中環', lat: 22.2814, lng: 114.1539, mtrHint: 'CEN', aliases: ['tai kwun', '荷李活道10號', '中區警署', '蘭桂坊', 'pmq', '元創方'] },
+      { id: 'place-wts-temple', name: '黃大仙祠', en: 'Sik Sik Yuen Wong Tai Sin Temple', category: '景點', district: '黃大仙', lat: 22.3426, lng: 114.1936, mtrHint: 'WTS', aliases: ['嗇色園', '黃大仙廟'] },
+      { id: 'place-nan-lian', name: '志蓮淨苑／南蓮園池', en: 'Nan Lian Garden / Chi Lin Nunnery', category: '景點', district: '鑽石山', lat: 22.3396, lng: 114.2054, mtrHint: 'DIH', aliases: ['志蓮淨苑', '南蓮園池', 'nan lian garden'] },
+      { id: 'place-avenue-stars', name: '星光大道', en: 'Avenue of Stars', category: '景點', district: '尖沙咀東', lat: 22.2932, lng: 114.1748, mtrHint: 'ETS', aliases: ['avenue of stars', '尖東海濱'] },
+      { id: 'place-central-harbourfront', name: '中環海濱摩天輪', en: 'HK Observation Wheel', category: '景點', district: '中環', lat: 22.2858, lng: 114.1618, mtrHint: 'HOK', aliases: ['摩天輪', '中環海濱活動空間'] },
+      { id: 'place-tamar-park', name: '添馬公園／政府總部', en: 'Tamar Park / CGO', category: '景點', district: '金鐘', lat: 22.2809, lng: 114.1656, mtrHint: 'ADM', aliases: ['添馬公園', '政總', '政府總部', '立法會'] },
+
+      // Business, Tech, Ports, Piers & Non-MTR Areas (商貿 / 口岸 / 碼頭 / 社區)
+      { id: 'place-science-park', name: '香港科學園', en: 'Hong Kong Science Park', category: '商貿', district: '沙田白石角', lat: 22.4264, lng: 114.2108, aliases: ['科學園', 'hkstp', 'science park', '白石角'], feeders: [
+        { mode: 'BUS', route: '272K', mtr: ['UNI'], rideMin: 10, fare: 5.0, note: '大學站乘九巴 272K 直達科學園' },
+        { mode: 'GMB', region: 'NT', route: '27', mtr: ['SHT'], rideMin: 18, fare: 8.6, note: '沙田站排頭街乘小巴 27 直達科學園' }
+      ] },
+      { id: 'place-cyberport', name: '數碼港', en: 'Cyberport', category: '商貿', district: '南區薄扶林', lat: 22.2606, lng: 114.1304, aliases: ['cyberport', '數碼港道100號'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '10', mtr: ['CAB', 'HKU'], rideMin: 22, fare: 9.8, note: '銅鑼灣謝斐道／香港大學乘小巴 10' },
+        { mode: 'GMB', region: 'HKI', route: '69', mtr: ['QUB', 'TAK'], rideMin: 26, fare: 11.4, note: '鰂魚涌／太古乘小巴 69 直達數碼港' },
+        { mode: 'BUS', route: '30X', mtr: ['CEN'], rideMin: 28, fare: 7.5, note: '中環交易廣場乘城巴 30X 直達數碼港' }
+      ] },
+      { id: 'place-central-piers', name: '中環碼頭', en: 'Central Ferry Piers', category: '碼頭', district: '中環', lat: 22.2869, lng: 114.1588, mtrHint: 'HOK', aliases: ['中環天星碼頭', '5號碼頭', '6號碼頭', '長洲碼頭', '梅窩碼頭', '南丫島碼頭', 'central pier'] },
+      { id: 'place-star-ferry-tst', name: '尖沙咀天星碼頭', en: 'Tsim Sha Tsui Star Ferry Pier', category: '碼頭', district: '尖沙咀', lat: 22.2938, lng: 114.1686, mtrHint: 'TST', aliases: ['尖沙咀碼頭', 'star ferry', '天星碼頭'] },
+      { id: 'place-macau-ferry', name: '上環港澳碼頭（信德中心）', en: 'HK-Macau Ferry Terminal', category: '碼頭', district: '上環', lat: 22.2881, lng: 114.1518, mtrHint: 'SHW', aliases: ['港澳碼頭', '信德中心', 'shun tak'] },
+      { id: 'place-west-kowloon-hsr', name: '香港西九龍高鐵站', en: 'HK West Kowloon Station', category: '口岸', district: '西九龍', lat: 22.3036, lng: 114.1645, mtrHint: 'AUS', aliases: ['高鐵站', '西九龍站', 'west kowloon station', 'hsr'] },
+      { id: 'place-hzmb-port', name: '港珠澳大橋香港口岸', en: 'HZMB Hong Kong Port', category: '口岸', district: '赤鱲角', lat: 22.3164, lng: 113.9509, aliases: ['港珠澳', 'hzmb', '大橋口岸', '澳門口岸'], feeders: [
+        { mode: 'BUS', route: 'A11', mtr: ['CAB', 'WAC', 'CEN'], rideMin: 48, fare: 41.9, note: '銅鑼灣／灣仔／中環乘城巴 A11 直達口岸' },
+        { mode: 'BUS', route: 'A21', mtr: ['HUH', 'TST', 'MOK'], rideMin: 46, fare: 34.6, note: '紅磡／尖沙咀／旺角乘城巴 A21 直達口岸' },
+        { mode: 'NLB', route: 'B6', mtr: ['TUC'], rideMin: 18, fare: 8.6, note: '東涌站乘新大嶼山巴士 B6 直達口岸' }
+      ] },
+      { id: 'place-hk-airport', name: '香港國際機場', en: 'Hong Kong International Airport', category: '口岸', district: '赤鱲角', lat: 22.3159, lng: 113.9367, mtrHint: 'AIR', aliases: ['機場', '一號客運大樓', 't1', 'hkia', 'airport'] },
+      { id: 'place-awe', name: '亞洲國際博覽館', en: 'AsiaWorld-Expo', category: '景點', district: '赤鱲角', lat: 22.3216, lng: 113.9411, mtrHint: 'AWE', aliases: ['亞博', '博覽館', 'awe', 'asiaworld'] },
+      { id: 'place-taikoo-place', name: '太古坊', en: 'Taikoo Place', category: '商貿', district: '鰂魚涌', lat: 22.2869, lng: 114.2121, mtrHint: 'QUB', aliases: ['taikoo place', '濠豐大廈', '多盛大廈', '港島東中心'] },
+      { id: 'place-hopewell', name: '合和中心', en: 'Hopewell Centre', category: '商貿', district: '灣仔', lat: 22.2747, lng: 114.1717, mtrHint: 'WAC', aliases: ['hopewell', '皇后大道東183號'] },
+      { id: 'place-hk-aberdeen', name: '香港仔中心', en: 'Aberdeen Centre', category: '社區', district: '南區香港仔', lat: 22.2484, lng: 114.1554, aliases: ['香港仔', 'aberdeen', '石排灣', '香港仔海濱'], feeders: [
+        { mode: 'GMB', region: 'HKI', route: '4C', mtr: ['CAB', 'WCH'], rideMin: 14, fare: 6.4, note: '銅鑼灣／黃竹坑站乘小巴 4C 直達香港仔' },
+        { mode: 'BUS', route: '70', mtr: ['CEN', 'ADM'], rideMin: 20, fare: 5.8, note: '中環交易廣場乘城巴 70 往香港仔' },
+        { mode: 'BUS', route: '107', mtr: ['HUH', 'KOB'], rideMin: 28, fare: 13.0, note: '紅磡／九龍灣乘隧巴 107 往香港仔' }
+      ] },
+      { id: 'place-tsz-wan-shan', name: '慈雲山中心', en: 'Tsz Wan Shan Shopping Centre', category: '社區', district: '黃大仙區', lat: 22.3480, lng: 114.2007, aliases: ['慈雲山', 'tsz wan shan', '慈雲山北'], feeders: [
+        { mode: 'GMB', region: 'KLN', route: '37M', mtr: ['WTS'], rideMin: 10, fare: 4.5, note: '黃大仙站轉乘小巴 37M 直達慈雲山' },
+        { mode: 'BUS', route: '3C', mtr: ['WTS', 'MOK', 'TST'], rideMin: 14, fare: 5.8, note: '黃大仙／旺角／尖沙咀乘九巴 3C' }
+      ] },
+      { id: 'place-sau-mau-ping', name: '中秀茂坪／寶達', en: 'Sau Mau Ping Central / Po Tat', category: '社區', district: '觀塘區', lat: 22.3189, lng: 114.2314, aliases: ['秀茂坪', '中秀茂坪', '寶達', 'sau mau ping', 'po tat'], feeders: [
+        { mode: 'BUS', route: '1A', mtr: ['KWT', 'MOK', 'TST'], rideMin: 12, fare: 7.5, note: '觀塘／旺角／尖沙咀乘九巴 1A' },
+        { mode: 'BUS', route: '601', mtr: ['KWT', 'LAT', 'CAB', 'ADM'], rideMin: 16, fare: 11.4, note: '觀塘／藍田／銅鑼灣／金鐘乘隧巴 601' }
+      ] },
+      { id: 'place-siu-sai-wan', name: '小西灣藍灣半島', en: 'Siu Sai Wan (Island Resort)', category: '社區', district: '東區小西灣', lat: 22.2662, lng: 114.2504, aliases: ['小西灣', '藍灣半島', 'island resort', 'siu sai wan'], feeders: [
+        { mode: 'BUS', route: '118', mtr: ['CHW', 'HUH', 'MOK'], rideMin: 12, fare: 11.4, note: '柴灣／紅磡／旺角乘隧巴 118 直達' },
+        { mode: 'BUS', route: '788', mtr: ['CHW', 'WAC', 'CEN'], rideMin: 12, fare: 8.2, note: '柴灣／灣仔／中環乘城巴 788 直達' },
+        { mode: 'GMB', region: 'HKI', route: '47M', mtr: ['CHW'], rideMin: 6, fare: 4.5, note: '柴灣站轉乘小巴 47M 直達藍灣半島' }
+      ] },
+      { id: 'place-san-po-kong', name: '新蒲崗', en: 'San Po Kong', category: '社區', district: '黃大仙區', lat: 22.3358, lng: 114.1977, mtrHint: 'DIH', aliases: ['san po kong', '彩虹道', 'mikiki', '譽港灣'] },
+      { id: 'place-tai-kok-tsui', name: '大角咀', en: 'Tai Kok Tsui', category: '社區', district: '油尖旺區', lat: 22.3208, lng: 114.1628, mtrHint: 'OLY', aliases: ['tai kok tsui', '利奧坊', '港灣豪庭'] },
+      { id: 'place-kowloon-city', name: '九龍城', en: 'Kowloon City', category: '社區', district: '九龍城區', lat: 22.3282, lng: 114.1897, mtrHint: 'SUW', aliases: ['kowloon city', '九龍寨城公園', '衙前圍道'] },
+      { id: 'place-shek-lei', name: '石籬', en: 'Shek Lei', category: '社區', district: '葵青區', lat: 22.3652, lng: 114.1394, aliases: ['shek lei', '石籬邨', '石蔭'], feeders: [
+        { mode: 'GMB', region: 'NT', route: '403', mtr: ['SHT', 'STW'], rideMin: 20, fare: 8.6, note: '沙田圍／沙田轉乘小巴 403 往石籬' },
+        { mode: 'BUS', route: '31M', mtr: ['KWF'], rideMin: 12, fare: 5.0, note: '葵芳站乘九巴 31M 往石籬' }
+      ] },
+      { id: 'place-kwun-tong-promenade', name: '觀塘海濱／觀塘碼頭', en: 'Kwun Tong Promenade / Ferry', category: '碼頭', district: '觀塘', lat: 22.3095, lng: 114.2194, mtrHint: 'NTK', aliases: ['觀塘海濱', '觀塘碼頭', '海濱道', 'two harbour square'] },
+      { id: 'place-hung-hom-ferry', name: '紅磡碼頭', en: 'Hung Hom Ferry Pier', category: '碼頭', district: '紅磡', lat: 22.3009, lng: 114.1887, mtrHint: 'WHA', aliases: ['hung hom pier', '黃埔海濱'] },
+      { id: 'place-north-point-ferry', name: '北角碼頭', en: 'North Point Ferry Pier', category: '碼頭', district: '北角', lat: 22.2932, lng: 114.1997, mtrHint: 'NOP', aliases: ['north point pier', '北角匯', 'harbour north'] },
+      { id: 'place-discovery-bay', name: '愉景灣', en: 'Discovery Bay', category: '社區', district: '大嶼山', lat: 22.2950, lng: 114.0170, aliases: ['db', 'discovery bay', '愉景廣場'], feeders: [
+        { mode: 'BUS', route: 'DB03R', mtr: ['SUN'], rideMin: 22, fare: 13.0, note: '欣澳站乘居民巴士 DB03R 直達愉景灣' }
+      ] },
+      { id: 'place-ma-wan', name: '馬灣／珀麗灣', en: 'Ma Wan / Park Island', category: '社區', district: '荃灣區馬灣', lat: 22.3502, lng: 114.0605, aliases: ['馬灣', '珀麗灣', 'park island', '挪亞方舟'], feeders: [
+        { mode: 'NR', route: 'NR330', mtr: ['TSY'], rideMin: 12, fare: 9.5, note: '青衣站乘 NR330 直達珀麗灣／挪亞方舟' }
+      ] },
+      { id: 'place-tseung-kwan-o-ind', name: '將軍澳工業邨', en: 'Tseung Kwan O Industrial Estate', category: '商貿', district: '將軍澳', lat: 22.2836, lng: 114.2712, aliases: ['工業邨', '將軍澳創科園', 'tvb', '電視廣播城'], feeders: [
+        { mode: 'BUS', route: '298E', mtr: ['HAH', 'LHP'], rideMin: 16, fare: 6.1, note: '坑口／康城乘九巴 298E 或小巴 113' }
+      ] },
+      { id: 'place-quarry-bay-park', name: '鰂魚涌公園', en: 'Quarry Bay Park', category: '景點', district: '太古／鰂魚涌', lat: 22.2896, lng: 114.2156, mtrHint: 'TAK', aliases: ['quarry bay park', '葛量洪號'] },
+      { id: 'place-central-market', name: '中環街市', en: 'Central Market', category: '商場', district: '中環', lat: 22.2845, lng: 114.1553, mtrHint: 'CEN', aliases: ['central market', '德輔道中80號'] },
+      { id: 'place-gov-hq-wc', name: '入境事務處總部（將軍澳）', en: 'Immigration HQ (TKO)', category: '商貿', district: '將軍澳', lat: 22.3037, lng: 114.2623, mtrHint: 'TKO', aliases: ['入境處總部', '寶邑路61號'] },
+      { id: 'place-gov-wanchai', name: '灣仔政府大樓／稅務大樓', en: 'Wan Chai Tower', category: '商貿', district: '灣仔北', lat: 22.2797, lng: 114.1726, mtrHint: 'EXC', aliases: ['灣仔政府大樓', '入境事務大樓', '告士打道7號'] },
+      { id: 'place-west-kowloon-park', name: '高鐵西九龍巴士總站', en: 'WKS Bus Terminus', category: '社區', district: '佐敦', lat: 22.3055, lng: 114.1652, mtrHint: 'AUS', aliases: ['西九龍總站', '佐敦匯民道'] },
+
+      // Major Housing Estates (屋苑)
+      { id: 'place-mei-foo', name: '美孚新邨', en: 'Mei Foo Sun Chuen', category: '屋苑', district: '荔枝角／美孚', lat: 22.3374, lng: 114.1394, mtrHint: 'MEF', aliases: ['mei foo', '美孚'] },
+      { id: 'place-taikoo-shing', name: '太古城', en: 'Taikoo Shing', category: '屋苑', district: '太古', lat: 22.2869, lng: 114.2188, mtrHint: 'TAK', aliases: ['taikoo shing', '太古城住宅'] },
+      { id: 'place-whampoa-garden', name: '黃埔花園', en: 'Whampoa Garden', category: '屋苑', district: '紅磡', lat: 22.3046, lng: 114.1904, mtrHint: 'WHA', aliases: ['whampoa garden'] },
+      { id: 'place-city-one', name: '沙田第一城', en: 'City One Shatin', category: '屋苑', district: '沙田', lat: 22.3860, lng: 114.2039, mtrHint: 'CIO', aliases: ['city one', '第一城'] },
+      { id: 'place-heng-fa-chuen', name: '杏花邨', en: 'Heng Fa Chuen', category: '屋苑', district: '柴灣', lat: 22.2775, lng: 114.2400, mtrHint: 'HFC', aliases: ['heng fa chuen', '杏花新城'] },
+      { id: 'place-south-horizons', name: '海怡半島', en: 'South Horizons', category: '屋苑', district: '鴨脷洲', lat: 22.2435, lng: 114.1476, mtrHint: 'SOH', aliases: ['south horizons', '鴨脷洲海怡'] },
+      { id: 'place-kingswood', name: '嘉湖山莊', en: 'Kingswood Villas', category: '屋苑', district: '天水圍', lat: 22.4576, lng: 114.0046, lrtId: 455, aliases: ['kingswood', '置富嘉湖', '天水圍銀座'] },
+      { id: 'place-amoy-gardens', name: '淘大花園', en: 'Amoy Gardens', category: '屋苑', district: '九龍灣', lat: 22.3245, lng: 114.2165, mtrHint: 'KOB', aliases: ['amoy', '淘大商場'] },
+      { id: 'place-laguna-city', name: '麗港城', en: 'Laguna City', category: '屋苑', district: '藍田', lat: 22.3055, lng: 114.2286, mtrHint: 'LAT', aliases: ['laguna city'] },
+      { id: 'place-sceneway-garden', name: '匯景花園', en: 'Sceneway Garden', category: '屋苑', district: '藍田', lat: 22.3067, lng: 114.2335, mtrHint: 'LAT', aliases: ['sceneway'] },
+      { id: 'place-lohas-park', name: '日出康城', en: 'LOHAS Park', category: '屋苑', district: '將軍澳', lat: 22.2957, lng: 114.2693, mtrHint: 'LHP', aliases: ['the lohas', '康城商場', '康城'] },
+      { id: 'place-kornhill', name: '康怡花園／康怡廣場', en: 'Kornhill', category: '屋苑', district: '太古', lat: 22.2838, lng: 114.2166, mtrHint: 'TAK', aliases: ['kornhill', '康怡'] },
+      { id: 'place-chi-fu', name: '置富花園', en: 'Chi Fu Fa Yuen', category: '屋苑', district: '薄扶林', lat: 22.2591, lng: 114.1394, aliases: ['chi fu', '置富'], feeders: [
+        { mode: 'BUS', route: '37A', mtr: ['CEN'], rideMin: 24, fare: 5.8, note: '中環交易廣場乘城巴 37A 直達置富花園' },
+        { mode: 'GMB', region: 'HKI', route: '22', mtr: ['CEN'], rideMin: 20, fare: 7.4, note: '中環交易廣場乘小巴 22 直達薄扶林置富' }
+      ] },
+      { id: 'place-tai-po-centre', name: '大埔中心', en: 'Tai Po Central', category: '屋苑', district: '大埔', lat: 22.4514, lng: 114.1687, mtrHint: 'TAP', aliases: ['tai po central'], feeders: [{ mode: 'BUS', route: '74X', mtr: ['CHH', 'KOB', 'KWT'], rideMin: 35, fare: 11.1, note: '觀塘／九龍灣／彩虹乘九巴 74X 直達' }] },
+      { id: 'place-fanling-town', name: '粉嶺名都', en: 'Fanling Town Centre', category: '屋苑', district: '粉嶺', lat: 22.4926, lng: 114.1404, mtrHint: 'FAN', aliases: ['粉嶺中心', 'fanling town centre'] },
+      { id: 'place-sheung-shui-centre', name: '上水中心', en: 'Sheung Shui Centre', category: '屋苑', district: '上水', lat: 22.5015, lng: 114.1297, mtrHint: 'SHS', aliases: ['sheung shui centre'] },
+      { id: 'place-tierra-verde', name: '盈翠半島／青衣城', en: 'Tierra Verde / Maritime Square', category: '屋苑', district: '青衣', lat: 22.3588, lng: 114.1079, mtrHint: 'TSY', aliases: ['青衣城', 'maritime square', 'tierra verde'] },
+      { id: 'place-banyan-garden', name: '碧海藍天／昇悅居／泓景臺', en: 'Liberte / Banyan Garden', category: '屋苑', district: '荔枝角', lat: 22.3341, lng: 114.1489, mtrHint: 'LCK', aliases: ['四小龍', '宇晴軒', '昇悅居', '泓景臺', '碧海藍天'] },
+      { id: 'place-nam-shan', name: '南山邨／大坑東', en: 'Nam Shan Estate', category: '屋苑', district: '石硤尾', lat: 22.3324, lng: 114.1723, mtrHint: 'SKM', aliases: ['南山邨', '大坑東'] },
+      { id: 'place-hong-kong-gold-coast', name: '黃金海岸', en: 'Hong Kong Gold Coast', category: '景點', district: '屯門掃管笏', lat: 22.3712, lng: 113.9927, aliases: ['gold coast', '黃金泳灘'], feeders: [
+        { mode: 'BUS', route: 'K51', mtr: ['TUM', 'SIH'], rideMin: 18, fare: 5.0, note: '屯門站／兆康站乘港鐵巴士 K51' },
+        { mode: 'BUS', route: '53', mtr: ['TSW', 'TWW'], rideMin: 35, fare: 11.4, note: '荃灣西站乘九巴 53 往黃金海岸' }
+      ] }
+    ];
+
+    // =========================================================================
     // 3. STATE & SAFE STORAGE
     // =========================================================================
     const state = {
       activeTab: 'planner',
-      originCode: 'MOK',
+      originCode: 'TST',
       destCode: 'CAB',
+      originPlace: null,
+      destPlace: null,
+      plannerActiveMtrOrigins: new Set(),
+      plannerActiveLrtOrigins: new Set(),
       planPref: 'fastest', // fastest | fewest | cheapest
       selectedBusId: 'KMB-1A',
       busDirection: 0, // 0 = outbound ('O'), 1 = inbound ('I')
@@ -1717,6 +2064,69 @@
       return null;
     }
 
+    // Geo distance, walking time & HK80 Grid -> WGS84 coordinate conversion helpers
+    function haversineMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => deg * Math.PI / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function estimateWalkMinutes(distMeters) {
+      return Math.max(1, Math.round((distMeters * 1.25) / 75));
+    }
+
+    function formatDistanceText(distMeters) {
+      if (distMeters >= 1000) return `${(distMeters / 1000).toFixed(1)} 公里`;
+      return `${Math.max(10, Math.round(distMeters / 10) * 10)} 米`;
+    }
+
+    function isWithinHongKong(lat, lng) {
+      return Number.isFinite(lat) && Number.isFinite(lng) &&
+             lat >= 22.12 && lat <= 22.58 && lng >= 113.80 && lng <= 114.48;
+    }
+
+    // Exact HK1980 Grid (EPSG:2326, International 1924) -> WGS84 conversion (~2m accuracy)
+    function hk80ToWgs84(easting, northing) {
+      const E = Number(easting);
+      const N = Number(northing);
+      if (!Number.isFinite(E) || !Number.isFinite(N)) return null;
+      const N0 = 819069.80, E0 = 836694.05;
+      const phi0 = (22 + 18 / 60 + 43.68 / 3600) * Math.PI / 180;
+      const lam0 = (114 + 10 / 60 + 42.80 / 3600) * Math.PI / 180;
+      const a = 6378388.0, f = 1 / 297.0;
+      const e2 = 2 * f - f * f;
+      const e4 = e2 * e2, e6 = e4 * e2;
+      const A0 = 1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256;
+      const A2 = (3 / 8) * (e2 + e4 / 4 + 15 * e6 / 128);
+      const A4 = (15 / 256) * (e4 + 3 * e6 / 4);
+      const A6 = (35 / 3072) * e6;
+      const meridian = (p) => a * (A0 * p - A2 * Math.sin(2 * p) + A4 * Math.sin(4 * p) - A6 * Math.sin(6 * p));
+      const M0 = meridian(phi0);
+      const M = M0 + (N - N0);
+      let phiP = phi0 + (N - N0) / a;
+      for (let i = 0; i < 6; i++) {
+        const dM = a * (A0 - 2 * A2 * Math.cos(2 * phiP) + 4 * A4 * Math.cos(4 * phiP) - 6 * A6 * Math.cos(6 * phiP));
+        phiP -= (meridian(phiP) - M) / dM;
+      }
+      const sinP = Math.sin(phiP), cosP = Math.cos(phiP), tanP = Math.tan(phiP);
+      const vP = a / Math.sqrt(1 - e2 * sinP * sinP);
+      const rhoP = a * (1 - e2) / Math.pow(1 - e2 * sinP * sinP, 1.5);
+      const psiP = vP / rhoP;
+      const dE = E - E0;
+      const phiHK80 = phiP - (tanP / (2 * rhoP * vP)) * dE * dE +
+                      (tanP / (24 * rhoP * Math.pow(vP, 3))) * (5 + 3 * tanP * tanP + psiP - 9 * tanP * tanP * psiP) * Math.pow(dE, 4);
+      const lamHK80 = lam0 + (dE / (vP * cosP)) -
+                      (Math.pow(dE, 3) / (6 * Math.pow(vP, 3) * cosP)) * (psiP + 2 * tanP * tanP);
+      const lat = phiHK80 * 180 / Math.PI - 5.5 / 3600;
+      const lng = lamHK80 * 180 / Math.PI + 8.8 / 3600;
+      return { lat: Number(lat.toFixed(6)), lng: Number(lng.toFixed(6)) };
+    }
+
     function inferNearbyMtr(stopNameTc) {
       if (!stopNameTc) return [];
       const found = [];
@@ -1880,7 +2290,14 @@
             const json = await res.json();
             const d = json?.data;
             if (d && (d.name_tc || d.name_en)) {
-              liveKmbStopCache[stopId] = { name: d.name_tc || stopId, en: d.name_en || '' };
+              const lat = Number(d.lat);
+              const lng = Number(d.long);
+              liveKmbStopCache[stopId] = {
+                name: d.name_tc || stopId,
+                en: d.name_en || '',
+                lat: Number.isFinite(lat) && lat !== 0 ? lat : null,
+                lng: Number.isFinite(lng) && lng !== 0 ? lng : null
+              };
               return liveKmbStopCache[stopId];
             }
           }
@@ -2085,7 +2502,14 @@
           const json = await res.json();
           const d = json?.data;
           if (d && (d.name_tc || d.name_en)) {
-            liveCtbStopCache[stopId] = { name: d.name_tc || stopId, en: d.name_en || '' };
+            const lat = Number(d.lat);
+            const lng = Number(d.long);
+            liveCtbStopCache[stopId] = {
+              name: d.name_tc || stopId,
+              en: d.name_en || '',
+              lat: Number.isFinite(lat) && lat !== 0 ? lat : null,
+              lng: Number.isFinite(lng) && lng !== 0 ? lng : null
+            };
             return liveCtbStopCache[stopId];
           }
         }
@@ -2477,7 +2901,7 @@
 
       if (state.activeTab === 'mtr' && state.selectedMtrStation === stationCode) {
         renderMtrStationDetail(true);
-      } else if (state.activeTab === 'planner' && state.originCode === stationCode) {
+      } else if (state.activeTab === 'planner' && (state.originCode === stationCode || (state.plannerActiveMtrOrigins && state.plannerActiveMtrOrigins.has(stationCode)))) {
         renderPlannerResults(true);
       }
       return liveMtrCache[key];
@@ -2614,6 +3038,8 @@
       if (state.activeTab === 'lrt') {
         if (state.selectedLrtStationId === id) renderLrtDetail(true);
         if (state.lrtSavedStations.includes(id)) renderLrtSavedStations();
+      } else if (state.activeTab === 'planner' && state.plannerActiveLrtOrigins && state.plannerActiveLrtOrigins.has(id)) {
+        renderPlannerResults(true);
       }
       return liveLrtCache[id];
     }
@@ -3151,25 +3577,756 @@
       return liveStops[0];
     }
 
-    // Find direct bus routes matching origin & destination MTR station codes
-    function findDirectBusRoutes(origCode, destCode, fromLive = false) {
+    // =========================================================================
+    // 6. UNIFIED HONG KONG PLACE SEARCH & DOOR-TO-DOOR MULTIMODAL PLANNER
+    //    - Local: 140+ HK_PLACES + 98 MTR + 68 LRT + preset/cached Bus stops
+    //    - Live:  HKSAR ALS (www.als.gov.hk/lookup) & LandsD (www.map.gov.hk)
+    // =========================================================================
+    const livePlaceSearchCache = {};
+    const PLACE_CATEGORY_STYLES = {
+      '商場':   'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30',
+      '醫院':   'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30',
+      '大學':   'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30',
+      '景點':   'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      '商貿':   'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30',
+      '口岸':   'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border-cyan-500/30',
+      '碼頭':   'bg-teal-500/15 text-teal-700 dark:text-teal-300 border-teal-500/30',
+      '社區':   'bg-purple-500/15 text-purple-700 dark:text-purple-300 border-purple-500/30',
+      '屋苑':   'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30',
+      '港鐵站': 'bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30',
+      '輕鐵站': 'bg-lime-500/15 text-lime-700 dark:text-lime-300 border-lime-500/30',
+      '巴士站': 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30',
+      '香港地址': 'bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30',
+      '地點設施': 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+      '目前位置': 'bg-green-500/15 text-green-700 dark:text-green-300 border-green-500/30'
+    };
+
+    function formatPlaceInputText(place) {
+      if (!place) return '';
+      if (place.en && !place.name.toLowerCase().includes(place.en.toLowerCase())) {
+        return `${place.name} ${place.en}`;
+      }
+      return place.name;
+    }
+
+    function normalizeSearchToken(str) {
+      return String(str || '').trim().toLowerCase().replace(/[\s()（）／\/・\-_,，.。]/g, '');
+    }
+
+    function makeMtrPlace(code) {
+      const st = MTR_STATIONS[code];
+      const coord = MTR_COORDS[code];
+      if (!st || !coord) return null;
+      const linesText = (STATION_LINES[code] || []).map(lc => MTR_LINES[lc]?.name || lc).join('・');
+      return {
+        id: `mtr:${code}`,
+        kind: 'mtr',
+        category: '港鐵站',
+        name: `${st.name}站`,
+        shortName: st.name,
+        en: st.en,
+        subtitle: `港鐵站・${linesText}`,
+        lat: coord[0],
+        lng: coord[1],
+        mtrCode: code,
+        mtrHint: code,
+        lrtId: null,
+        aliases: [st.name, `${st.name}站`, `${st.name}港鐵站`, st.en, code],
+        feeders: []
+      };
+    }
+
+    function makeLrtPlace(id) {
+      const numId = Number(id);
+      const st = LRT_STATIONS[numId];
+      const coord = LRT_COORDS[numId];
+      if (!st || !coord) return null;
+      const zoneMeta = LRT_FARE_ZONES[st.zone];
+      return {
+        id: `lrt:${numId}`,
+        kind: 'lrt',
+        category: '輕鐵站',
+        name: `${st.name}輕鐵站`,
+        shortName: st.name,
+        en: st.en,
+        subtitle: `${zoneMeta?.label || '輕鐵'}${st.mtr ? `・轉乘屯馬綫${MTR_STATIONS[st.mtr]?.name || ''}站` : ''}`,
+        lat: coord[0],
+        lng: coord[1],
+        mtrCode: st.mtr || null,
+        mtrHint: st.mtr || null,
+        lrtId: numId,
+        aliases: [st.name, `${st.name}站`, `${st.name}輕鐵站`, st.alias || '', st.en, st.code].filter(Boolean),
+        feeders: []
+      };
+    }
+
+    function makeCatalogPlace(entry) {
+      if (!entry) return null;
+      let subtitle = entry.district || '香港';
+      if (entry.feeders && entry.feeders.length > 0 && !entry.mtrHint && !entry.lrtId) {
+        const firstF = entry.feeders[0];
+        const fLabel = firstF.mode === 'GMB' ? `小巴 ${firstF.route}` : (firstF.mode === 'NR' ? `村巴 ${firstF.route}` : `巴士 ${firstF.route}`);
+        const firstMtr = MTR_STATIONS[firstF.mtr[0]]?.name || '';
+        subtitle += `・可轉乘 ${fLabel}${firstMtr ? `（${firstMtr}）` : ''}`;
+      } else if (entry.mtrHint && MTR_STATIONS[entry.mtrHint] && MTR_COORDS[entry.mtrHint]) {
+        const d = haversineMeters(entry.lat, entry.lng, MTR_COORDS[entry.mtrHint][0], MTR_COORDS[entry.mtrHint][1]);
+        subtitle += `・近${MTR_STATIONS[entry.mtrHint].name}站 步行約 ${estimateWalkMinutes(d)} 分鐘`;
+      } else if (entry.lrtId && LRT_STATIONS[entry.lrtId]) {
+        subtitle += `・近輕鐵${LRT_STATIONS[entry.lrtId].name}站`;
+      }
+      return {
+        id: entry.id,
+        kind: 'catalog',
+        category: entry.category || '景點',
+        name: entry.name,
+        shortName: entry.name.replace(/[（(].*?[）)]/g, '').trim(),
+        en: entry.en || '',
+        district: entry.district || '',
+        subtitle,
+        lat: entry.lat,
+        lng: entry.lng,
+        mtrCode: entry.mtrHint || null,
+        mtrHint: entry.mtrHint || null,
+        lrtId: entry.lrtId || null,
+        aliases: entry.aliases || [],
+        feeders: entry.feeders || []
+      };
+    }
+
+    function makePlaceFromCatalog(id) {
+      const entry = HK_PLACES.find(p => p.id === id);
+      return entry ? makeCatalogPlace(entry) : null;
+    }
+
+    function makeBusStopPlace(stop, bus, liveCoord = null) {
+      const info = parseBusStopNumberInfo(stop, bus?.operator || '');
+      let lat = liveCoord?.lat || stop?.lat || null;
+      let lng = liveCoord?.lng || stop?.lng || null;
+      const mtrHint = (stop?.mtr && stop.mtr[0]) ? stop.mtr[0] : null;
+      if ((!lat || !lng) && mtrHint && MTR_COORDS[mtrHint]) {
+        lat = MTR_COORDS[mtrHint][0];
+        lng = MTR_COORDS[mtrHint][1];
+      }
+      if (!isWithinHongKong(Number(lat), Number(lng))) return null;
+      const codeHint = info.badgeText ? ` ${info.badgeText}` : '';
+      return {
+        id: `busstop:${stop.stopId || info.cleanName}`,
+        kind: 'busstop',
+        category: '巴士站',
+        name: info.cleanName,
+        shortName: info.cleanName,
+        en: info.cleanEn || '',
+        subtitle: `巴士站${codeHint}${bus ? `・${bus.route} 線途經` : ''}`,
+        lat: Number(lat),
+        lng: Number(lng),
+        mtrCode: mtrHint,
+        mtrHint,
+        lrtId: null,
+        busStopId: stop.stopId || '',
+        busRouteHint: bus?.route || '',
+        aliases: [info.cleanName, stop.name || '', info.poleCode || '', info.officialId || ''].filter(Boolean),
+        feeders: []
+      };
+    }
+
+    function scorePlaceMatch(place, rawQ, qLower, qNorm) {
+      const nameLower = (place.name || '').toLowerCase();
+      const shortLower = (place.shortName || '').toLowerCase();
+      const enLower = (place.en || '').toLowerCase();
+      const districtLower = (place.district || '').toLowerCase();
+      const aliases = place.aliases || [];
+
+      if (nameLower === qLower || shortLower === qLower || enLower === qLower) return 120;
+      if (aliases.some(a => String(a).toLowerCase() === qLower || normalizeSearchToken(a) === qNorm)) return 110;
+      if (nameLower.startsWith(qLower) || shortLower.startsWith(qLower)) return 95;
+      if (enLower.startsWith(qLower)) return 90;
+      if (nameLower.includes(qLower) || shortLower.includes(qLower)) return 80;
+      if (aliases.some(a => String(a).toLowerCase().includes(qLower) || (qNorm.length >= 2 && normalizeSearchToken(a).includes(qNorm)))) return 72;
+      if (enLower.includes(qLower)) return 65;
+      if (districtLower && districtLower.includes(qLower)) return 40;
+      return 0;
+    }
+
+    function searchLocalPlaces(query) {
+      const rawQ = (query || '').trim();
+      if (!rawQ) {
+        const featuredIds = [
+          'place-harbour-city', 'place-times-square', 'place-langham-place',
+          'place-the-peak', 'place-sai-kung', 'place-qmh',
+          'place-science-park', 'place-hk-airport', 'place-new-town-plaza',
+          'place-tm-town-plaza'
+        ];
+        const items = featuredIds.map(id => makePlaceFromCatalog(id)).filter(Boolean);
+        items.push(makeMtrPlace('MOK'), makeMtrPlace('CEN'));
+        return items.filter(Boolean);
+      }
+
+      const qLower = rawQ.toLowerCase();
+      const qNorm = normalizeSearchToken(rawQ);
+      const candidates = [];
+      const seenKeys = new Set();
+      const pushUnique = (place, bonus = 0) => {
+        if (!place) return;
+        const score = scorePlaceMatch(place, rawQ, qLower, qNorm);
+        if (score <= 0) return;
+        const dedupKey = `${place.kind}:${normalizeSearchToken(place.name)}`;
+        if (seenKeys.has(dedupKey)) return;
+        seenKeys.add(dedupKey);
+        candidates.push({ place, score: score + bonus });
+      };
+
+      // 1. Curated HK_PLACES (highest priority for malls/hospitals/universities/landmarks)
+      HK_PLACES.forEach(entry => pushUnique(makeCatalogPlace(entry), 8));
+
+      // 2. All 98 MTR stations
+      Object.keys(MTR_STATIONS).forEach(code => pushUnique(makeMtrPlace(code), 5));
+
+      // 3. All 68 Light Rail stations
+      Object.keys(LRT_STATIONS).forEach(id => pushUnique(makeLrtPlace(Number(id)), 2));
+
+      // 4. Preset BUS_ROUTES stops (skip generic tunnel stops if irrelevant)
+      const seenBusStopNames = new Set();
+      BUS_ROUTES.forEach(bus => {
+        (bus.stops || []).forEach(s => {
+          const info = parseBusStopNumberInfo(s, bus.operator);
+          const norm = normalizeSearchToken(info.cleanName);
+          if (!norm || seenBusStopNames.has(norm)) return;
+          if (!s.name.toLowerCase().includes(qLower) && !(s.en || '').toLowerCase().includes(qLower)) return;
+          seenBusStopNames.add(norm);
+          const p = makeBusStopPlace(s, bus);
+          if (p) pushUnique(p, -6);
+        });
+      });
+
+      // 5. Cached live KMB & Citybus stops with real WGS84 coordinates
+      if (qNorm.length >= 2) {
+        let liveAdded = 0;
+        const scanLiveCache = (cacheObj, op) => {
+          for (const [stopId, info] of Object.entries(cacheObj || {})) {
+            if (liveAdded >= 6) break;
+            if (!info || !info.lat || !info.lng) continue;
+            const n = (info.name || '').toLowerCase();
+            const e = (info.en || '').toLowerCase();
+            if (!n.includes(qLower) && !e.includes(qLower) && !stopId.toLowerCase().includes(qLower)) continue;
+            const norm = normalizeSearchToken(parseBusStopNumberInfo({ name: info.name, en: info.en, stopId }, op).cleanName);
+            if (!norm || seenBusStopNames.has(norm)) continue;
+            seenBusStopNames.add(norm);
+            const p = makeBusStopPlace({ stopId, name: info.name, en: info.en, lat: info.lat, lng: info.lng }, { operator: op }, info);
+            if (p) { pushUnique(p, -8); liveAdded++; }
+          }
+        };
+        scanLiveCache(liveKmbStopCache, 'KMB');
+        scanLiveCache(liveCtbStopCache, 'CTB');
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      return candidates.slice(0, 10).map(c => c.place);
+    }
+
+    function parseAlsSuggestedAddress(item, idx) {
+      const prem = item?.Address?.PremisesAddress;
+      if (!prem) return null;
+      const geoRaw = prem.GeospatialInformation;
+      const geo = Array.isArray(geoRaw) ? geoRaw[0] : geoRaw;
+      const lat = Number(geo?.Latitude);
+      const lng = Number(geo?.Longitude);
+      if (!isWithinHongKong(lat, lng)) return null;
+
+      const chi = prem.ChiPremisesAddress || {};
+      const eng = prem.EngPremisesAddress || {};
+      const streetChi = chi.ChiStreet ? `${chi.ChiStreet.StreetName || ''}${chi.ChiStreet.BuildingNoFrom ? chi.ChiStreet.BuildingNoFrom + '號' : ''}${chi.ChiStreet.BuildingNoTo && chi.ChiStreet.BuildingNoTo !== chi.ChiStreet.BuildingNoFrom ? '-' + chi.ChiStreet.BuildingNoTo + '號' : ''}` : '';
+      const estateChi = chi.ChiEstate?.EstateName || '';
+      const bldgChi = chi.BuildingName || '';
+      const distChi = chi.ChiDistrict?.DcDistrict || chi.Region || '';
+      const villageChi = chi.ChiVillage?.VillageName || '';
+
+      const bldgEng = eng.BuildingName || '';
+      const estateEng = eng.EngEstate?.EstateName || '';
+      const streetEng = eng.EngStreet ? `${eng.EngStreet.BuildingNoFrom || ''} ${eng.EngStreet.StreetName || ''}`.trim() : '';
+
+      const name = bldgChi || estateChi || streetChi || villageChi || bldgEng || estateEng || streetEng;
+      if (!name) return null;
+      const en = bldgEng || estateEng || streetEng || '';
+      const detailParts = [distChi];
+      if (estateChi && estateChi !== name) detailParts.push(estateChi);
+      if (streetChi && streetChi !== name) detailParts.push(streetChi);
+      const subtitle = detailParts.filter(Boolean).join('・') || '香港官方地址';
+
+      return {
+        id: `als:${prem.GeoAddress || idx}:${lat.toFixed(4)}:${lng.toFixed(4)}`,
+        kind: 'address',
+        category: '香港地址',
+        name,
+        shortName: name,
+        en,
+        district: distChi,
+        subtitle,
+        lat,
+        lng,
+        mtrCode: null,
+        mtrHint: null,
+        lrtId: null,
+        aliases: [name, en, streetChi, estateChi].filter(Boolean),
+        feeders: []
+      };
+    }
+
+    async function searchLiveHkPlaces(query) {
+      const q = (query || '').trim();
+      if (q.length < 2) return [];
+      const cacheKey = q.toLowerCase();
+      if (livePlaceSearchCache[cacheKey]) return livePlaceSearchCache[cacheKey];
+
+      const fetchWithTimeout = async (url, opts = {}, ms = 4000) => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const res = await fetch(url, { ...opts, signal: ctrl.signal });
+          if (!res.ok) return null;
+          return await res.json();
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const [alsJson, landsJson] = await Promise.all([
+        fetchWithTimeout(`https://www.als.gov.hk/lookup?q=${encodeURIComponent(q)}&n=8`, {
+          headers: { Accept: 'application/json' }
+        }),
+        fetchWithTimeout(`https://www.map.gov.hk/gs/api/v1.0.0/locationSearch?q=${encodeURIComponent(q)}`)
+      ]);
+
+      const combined = [];
+      if (alsJson && Array.isArray(alsJson.SuggestedAddress)) {
+        alsJson.SuggestedAddress.forEach((it, idx) => {
+          const p = parseAlsSuggestedAddress(it, idx);
+          if (p) combined.push(p);
+        });
+      }
+
+      if (Array.isArray(landsJson)) {
+        landsJson.forEach((it, idx) => {
+          const wgs = hk80ToWgs84(it?.x, it?.y);
+          if (!wgs || !isWithinHongKong(wgs.lat, wgs.lng)) return;
+          const name = (it.nameZH || it.nameEN || '').trim();
+          if (!name) return;
+          combined.push({
+            id: `lands:${idx}:${wgs.lat.toFixed(4)}:${wgs.lng.toFixed(4)}`,
+            kind: 'address',
+            category: '地點設施',
+            name,
+            shortName: name,
+            en: (it.nameEN || '').trim(),
+            district: '',
+            subtitle: (it.addressZH || it.addressEN || '香港地政總署地點').trim(),
+            lat: wgs.lat,
+            lng: wgs.lng,
+            mtrCode: null,
+            mtrHint: null,
+            lrtId: null,
+            aliases: [name, it.nameEN || '', it.addressZH || ''].filter(Boolean),
+            feeders: []
+          });
+        });
+      }
+
+      // Deduplicate by normalized name + proximity (<120m)
+      const deduped = [];
+      for (const p of combined) {
+        const norm = normalizeSearchToken(p.name);
+        const dup = deduped.some(existing =>
+          normalizeSearchToken(existing.name) === norm &&
+          haversineMeters(existing.lat, existing.lng, p.lat, p.lng) < 120
+        );
+        if (!dup) deduped.push(p);
+        if (deduped.length >= 8) break;
+      }
+
+      livePlaceSearchCache[cacheKey] = deduped;
+      return deduped;
+    }
+
+    async function resolveFreeTextPlace(val, fallbackPlace) {
+      const trimmed = (val || '').trim();
+      if (!trimmed) return fallbackPlace || null;
+
+      // Exact match against current place text keeps user's selected address/GPS intact
+      if (fallbackPlace && (
+        formatPlaceInputText(fallbackPlace).toLowerCase() === trimmed.toLowerCase() ||
+        fallbackPlace.name.toLowerCase() === trimmed.toLowerCase()
+      )) {
+        return fallbackPlace;
+      }
+
+      const local = searchLocalPlaces(trimmed);
+      if (local.length > 0) {
+        const qLower = trimmed.toLowerCase();
+        const exact = local.find(p =>
+          p.name.toLowerCase() === qLower ||
+          p.shortName.toLowerCase() === qLower ||
+          formatPlaceInputText(p).toLowerCase() === qLower ||
+          (p.aliases || []).some(a => String(a).toLowerCase() === qLower)
+        );
+        if (exact) return exact;
+        return local[0];
+      }
+
+      if (trimmed.length >= 2) {
+        const online = await searchLiveHkPlaces(trimmed);
+        if (online.length > 0) return online[0];
+      }
+      return null;
+    }
+
+    // =========================================================================
+    // 6B. NEAREST STATION, LIGHT RAIL & DOOR-TO-DOOR ACCESS RESOLVERS
+    // =========================================================================
+    function findNearestMtrStations(place, maxCount = 3) {
+      if (!place) return [];
+      if (place.kind === 'mtr' && place.mtrCode && MTR_STATIONS[place.mtrCode]) {
+        return [{ code: place.mtrCode, distM: 0, walkMin: 0, walkable: true }];
+      }
+      if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return [];
+
+      const list = Object.entries(MTR_COORDS).map(([code, [lat, lng]]) => {
+        const distM = haversineMeters(place.lat, place.lng, lat, lng);
+        return { code, distM, walkMin: estimateWalkMinutes(distM), walkable: distM <= 1100 };
+      }).sort((a, b) => a.distM - b.distM);
+
+      const picked = list.slice(0, maxCount);
+      if (place.mtrHint && MTR_STATIONS[place.mtrHint] && !picked.some(x => x.code === place.mtrHint)) {
+        const hintObj = list.find(x => x.code === place.mtrHint);
+        if (hintObj) picked.push(hintObj);
+      }
+      return picked;
+    }
+
+    function findNearestLrtStation(place) {
+      if (!place) return null;
+      if (place.lrtId && LRT_STATIONS[place.lrtId]) {
+        return { id: Number(place.lrtId), distM: 0, walkMin: 0 };
+      }
+      if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return null;
+      let best = null;
+      for (const [idStr, [lat, lng]] of Object.entries(LRT_COORDS)) {
+        const id = Number(idStr);
+        const distM = haversineMeters(place.lat, place.lng, lat, lng);
+        if (!best || distM < best.distM) {
+          best = { id, distM, walkMin: estimateWalkMinutes(distM) };
+        }
+      }
+      return (best && best.distM <= 700) ? best : null;
+    }
+
+    function estimateLrtFare(fromId, toId) {
+      const zA = LRT_STATIONS[fromId]?.zone;
+      const zB = LRT_STATIONS[toId]?.zone;
+      const zoneNum = (z) => z === '5A' ? 4.5 : (Number(z) || 1);
+      const diff = Math.abs(zoneNum(zA) - zoneNum(zB));
+      if (diff === 0) return 5.5;
+      if (diff <= 1) return 6.2;
+      if (diff <= 2) return 7.1;
+      return 7.6;
+    }
+
+    function findLightRailRoute(origLrtId, destLrtId) {
+      const fromId = Number(origLrtId);
+      const toId = Number(destLrtId);
+      if (!LRT_STATIONS[fromId] || !LRT_STATIONS[toId] || fromId === toId) return null;
+
+      // 1. Direct Light Rail routes
+      const directs = [];
+      LRT_ROUTES.forEach(rt => {
+        const dirs = rt.circular ? [rt.stopsOut] : [rt.stopsOut, rt.stopsIn];
+        dirs.forEach((arr, dirIdx) => {
+          if (!Array.isArray(arr)) return;
+          for (let i = 0; i < arr.length; i++) {
+            if (arr[i] !== fromId) continue;
+            for (let j = i + 1; j < arr.length; j++) {
+              if (arr[j] === toId) {
+                directs.push({
+                  route: rt.route,
+                  color: rt.color,
+                  textColor: rt.textColor,
+                  dir: dirIdx,
+                  orig: dirIdx === 0 ? rt.orig : rt.dest,
+                  dest: dirIdx === 0 ? rt.dest : rt.orig,
+                  stations: arr.slice(i, j + 1),
+                  stopCount: j - i
+                });
+                break;
+              }
+            }
+          }
+        });
+      });
+
+      if (directs.length > 0) {
+        directs.sort((a, b) => a.stopCount - b.stopCount);
+        const best = directs[0];
+        const routeNos = [...new Set(directs.filter(d => d.stopCount <= best.stopCount + 2).map(d => d.route))].slice(0, 3);
+        const rideMin = Math.max(4, Math.round(best.stopCount * 2.2));
+        return {
+          transfers: 0,
+          routes: routeNos,
+          legs: [{
+            route: best.route,
+            routeNos,
+            color: best.color,
+            textColor: best.textColor,
+            stations: best.stations,
+            stopCount: best.stopCount,
+            rideMin,
+            fromId,
+            toId,
+            dest: best.dest
+          }],
+          totalStops: best.stopCount,
+          rideMin,
+          fare: estimateLrtFare(fromId, toId)
+        };
+      }
+
+      // 2. 1-transfer Light Rail fallback
+      const adj = {};
+      LRT_ROUTES.forEach(rt => {
+        const dirs = rt.circular ? [rt.stopsOut] : [rt.stopsOut, rt.stopsIn];
+        dirs.forEach(arr => {
+          for (let i = 0; i < arr.length; i++) {
+            for (let j = i + 1; j < arr.length; j++) {
+              const u = arr[i], v = arr[j];
+              if (!adj[u]) adj[u] = [];
+              adj[u].push({ to: v, route: rt.route, color: rt.color, textColor: rt.textColor, stations: arr.slice(i, j + 1), stopCount: j - i });
+            }
+          }
+        });
+      });
+
+      let bestTransfer = null;
+      const firstEdges = adj[fromId] || [];
+      for (const e1 of firstEdges) {
+        const secondEdges = adj[e1.to] || [];
+        for (const e2 of secondEdges) {
+          if (e2.to !== toId || e2.route === e1.route) continue;
+          const totalStops = e1.stopCount + e2.stopCount;
+          if (!bestTransfer || totalStops < bestTransfer.totalStops) {
+            bestTransfer = {
+              transfers: 1,
+              routes: [e1.route, e2.route],
+              legs: [
+                { route: e1.route, routeNos: [e1.route], color: e1.color, textColor: e1.textColor, stations: e1.stations, stopCount: e1.stopCount, rideMin: Math.max(3, Math.round(e1.stopCount * 2.2)), fromId, toId: e1.to },
+                { route: e2.route, routeNos: [e2.route], color: e2.color, textColor: e2.textColor, stations: e2.stations, stopCount: e2.stopCount, rideMin: Math.max(3, Math.round(e2.stopCount * 2.2)), fromId: e1.to, toId }
+              ],
+              totalStops,
+              rideMin: Math.max(6, Math.round(totalStops * 2.2) + 4),
+              fare: estimateLrtFare(fromId, toId)
+            };
+          }
+        }
+      }
+      return bestTransfer;
+    }
+
+    function getPlaceAccessOptions(place) {
+      if (!place) return [];
+      const opts = [];
+      const seenMtr = new Set();
+
+      const nearest = findNearestMtrStations(place, 3);
+      // 1. Walkable MTR stations (<= 1.1km)
+      nearest.filter(x => x.walkable).slice(0, 2).forEach(x => {
+        seenMtr.add(x.code);
+        opts.push({
+          type: 'walk',
+          mtrCode: x.code,
+          distM: x.distM,
+          walkMin: x.walkMin,
+          accessTime: x.walkMin,
+          accessFare: 0,
+          accessTransfers: 0,
+          needsFeeder: false
+        });
+      });
+
+      // 2. Explicit curated feeders (BUS / GMB / NLB / NR)
+      (place.feeders || []).forEach(f => {
+        (f.mtr || []).forEach(mtrCode => {
+          if (!MTR_STATIONS[mtrCode]) return;
+          opts.push({
+            type: 'feeder',
+            feeder: f,
+            mtrCode,
+            distM: 0,
+            walkMin: 0,
+            accessTime: (f.rideMin || 12) + 4,
+            accessFare: Number(f.fare) || 0,
+            accessTransfers: 1,
+            needsFeeder: false
+          });
+        });
+      });
+
+      // 3. Light Rail feeder to Tuen Ma Line interchange
+      const lrtInfo = findNearestLrtStation(place);
+      if (lrtInfo) {
+        const lrtSt = LRT_STATIONS[lrtInfo.id];
+        if (lrtSt?.mtr && MTR_STATIONS[lrtSt.mtr]) {
+          if (!seenMtr.has(lrtSt.mtr)) {
+            opts.push({
+              type: 'walk',
+              mtrCode: lrtSt.mtr,
+              distM: lrtInfo.distM + 100,
+              walkMin: lrtInfo.walkMin + 2,
+              accessTime: lrtInfo.walkMin + 2,
+              accessFare: 0,
+              accessTransfers: 0,
+              needsFeeder: false
+            });
+          }
+        } else {
+          // Find best Tuen Ma Line interchange reached by Light Rail
+          let bestLrtAccess = null;
+          Object.entries(MTR_TO_LRT_INTERCHANGES).forEach(([mtrCode, lrtIds]) => {
+            if (!MTR_STATIONS[mtrCode]) return;
+            lrtIds.forEach(intId => {
+              const lr = findLightRailRoute(lrtInfo.id, intId);
+              if (!lr) return;
+              const candTime = lrtInfo.walkMin + lr.rideMin + 4;
+              if (!bestLrtAccess || candTime < bestLrtAccess.accessTime) {
+                bestLrtAccess = {
+                  type: 'lrt',
+                  mtrCode,
+                  origLrtId: lrtInfo.id,
+                  interchangeLrtId: intId,
+                  lrtRoute: lr,
+                  distM: lrtInfo.distM,
+                  walkMin: lrtInfo.walkMin,
+                  accessTime: candTime,
+                  accessFare: lr.fare,
+                  accessTransfers: 1 + lr.transfers,
+                  needsFeeder: false
+                };
+              }
+            });
+          });
+          if (bestLrtAccess) opts.push(bestLrtAccess);
+        }
+      }
+
+      // 4. Fallback for remote addresses without explicit feeders
+      if (opts.length === 0 && nearest.length > 0) {
+        const closest = nearest[0];
+        opts.push({
+          type: 'walk',
+          mtrCode: closest.code,
+          distM: closest.distM,
+          walkMin: closest.walkMin,
+          accessTime: Math.max(8, Math.round((closest.distM / 1000) * 3.5)),
+          accessFare: 0,
+          accessTransfers: 1,
+          needsFeeder: true
+        });
+      }
+
+      return opts;
+    }
+
+    function stopMatchesPlace(stop, bus, place, walkableMtrMap) {
+      if (!stop || !place) return { matched: false, walkMin: 0, walkDistM: 0, via: '' };
+      const sName = (stop.name || '').toLowerCase();
+      const sEn = (stop.en || '').toLowerCase();
+
+      // Rule 1: Exact bus stop match
+      if (place.kind === 'busstop') {
+        const pNorm = normalizeSearchToken(place.name);
+        const sNorm = normalizeSearchToken(parseBusStopNumberInfo(stop, bus.operator).cleanName);
+        if ((place.busStopId && stop.stopId && place.busStopId === stop.stopId) || (pNorm && pNorm === sNorm)) {
+          return { matched: true, walkMin: 0, walkDistM: 0, via: 'stop' };
+        }
+        return { matched: false, walkMin: 0, walkDistM: 0, via: '' };
+      }
+
+      // Rule 2 & 3: Direct stop name / alias match (ignores generic words)
+      const keywords = [place.shortName, place.name, ...(place.aliases || [])]
+        .map(k => String(k || '').trim())
+        .filter(k => {
+          if (!k) return false;
+          const isAscii = /^[A-Za-z0-9\s\-&'.]+$/.test(k);
+          return isAscii ? k.length >= 3 : k.length >= 2;
+        });
+
+      for (const kw of keywords) {
+        const kwLower = kw.toLowerCase();
+        if (sName.includes(kwLower) || sEn.includes(kwLower)) {
+          return { matched: true, walkMin: 2, walkDistM: 120, via: 'name' };
+        }
+      }
+
+      // Rule 4: Strictly walkable MTR station match (<= 900m ONLY — prevents remote places false-matching!)
+      for (const mCode of (stop.mtr || [])) {
+        if (walkableMtrMap.has(mCode)) {
+          const info = walkableMtrMap.get(mCode);
+          return { matched: true, walkMin: info.walkMin, walkDistM: info.distM, via: 'mtr' };
+        }
+      }
+      return { matched: false, walkMin: 0, walkDistM: 0, via: '' };
+    }
+
+    function getWalkableMtrMap(place, maxDistM = 900) {
+      const map = new Map();
+      findNearestMtrStations(place, 4).forEach(x => {
+        if (x.distM <= maxDistM) map.set(x.code, x);
+      });
+      return map;
+    }
+
+    // Match a preset boarding stop against official live KMB/CTB stops so Route Planner shows exact official ETAs
+    function matchOfficialStop(liveStops, presetStop, origStationName) {
+      if (!Array.isArray(liveStops) || liveStops.length === 0) return null;
+      const keywords = [
+        presetStop.name.replace(/\s*\(.*?\)\s*/g, '').trim(),
+        origStationName
+      ].filter(Boolean);
+      for (const kw of keywords) {
+        const hit = liveStops.find(s => s.name && (s.name.includes(kw) || kw.includes(s.name.replace(/\s*\(.*?\)\s*/g, ''))));
+        if (hit) return hit;
+      }
+      // Fallback: match by first 2 Chinese chars of preset stop name
+      const shortKw = presetStop.name.slice(0, 2);
+      if (shortKw.length >= 2) {
+        const hit = liveStops.find(s => s.name && s.name.includes(shortKw));
+        if (hit) return hit;
+      }
+      return liveStops[0];
+    }
+
+    function findDirectBusRoutesForPlaces(origPlace, destPlace, fromLive = false) {
       const matches = [];
-      const origName = MTR_STATIONS[origCode]?.name || '';
-      const destNameTc = MTR_STATIONS[destCode]?.name || '';
+      if (!origPlace || !destPlace) return matches;
+      const origWalkMap = getWalkableMtrMap(origPlace, 900);
+      const destWalkMap = getWalkableMtrMap(destPlace, 900);
+
       BUS_ROUTES.forEach(bus => {
         if (!bus.stops || bus.stops.length === 0) return;
         for (let dir = 0; dir <= 1; dir++) {
           const orderedStops = dir === 0 ? bus.stops : [...bus.stops].reverse();
           let boardIdx = -1, alightIdx = -1;
+          let boardMatch = null, alightMatch = null;
           for (let i = 0; i < orderedStops.length; i++) {
-            if (boardIdx === -1 && (orderedStops[i].mtr || []).includes(origCode)) {
+            const m = stopMatchesPlace(orderedStops[i], bus, origPlace, origWalkMap);
+            if (m.matched && boardIdx === -1) {
               boardIdx = i;
+              boardMatch = m;
             }
           }
           if (boardIdx !== -1) {
             for (let j = boardIdx + 1; j < orderedStops.length; j++) {
-              if ((orderedStops[j].mtr || []).includes(destCode)) {
+              const m = stopMatchesPlace(orderedStops[j], bus, destPlace, destWalkMap);
+              if (m.matched) {
                 alightIdx = j;
+                alightMatch = m;
                 break;
               }
             }
@@ -3181,11 +4338,13 @@
             if (!fromLive && (!liveCache || (!liveCache.isLive && !liveCache.loading))) {
               ensureLiveBusRoute(bus, dir, false);
             }
+            const hintOrig = (orderedStops[boardIdx].mtr && orderedStops[boardIdx].mtr[0] && MTR_STATIONS[orderedStops[boardIdx].mtr[0]]?.name) || '';
+            const hintDest = (orderedStops[alightIdx].mtr && orderedStops[alightIdx].mtr[0] && MTR_STATIONS[orderedStops[alightIdx].mtr[0]]?.name) || '';
             const officialStop = (liveCache && liveCache.stops)
-              ? matchOfficialStop(liveCache.stops, orderedStops[boardIdx], origName)
+              ? matchOfficialStop(liveCache.stops, orderedStops[boardIdx], hintOrig)
               : null;
             let officialAlightStop = (liveCache && liveCache.stops)
-              ? matchOfficialStop(liveCache.stops, orderedStops[alightIdx], destNameTc)
+              ? matchOfficialStop(liveCache.stops, orderedStops[alightIdx], hintDest)
               : null;
             if (officialStop && officialAlightStop && Number(officialAlightStop.seq) <= Number(officialStop.seq)) {
               officialAlightStop = null;
@@ -3205,6 +4364,8 @@
               : { status: liveCache?.error ? 'error' : 'loading', items: [], sourceLabel: 'data.etabus.gov.hk' };
             const firstWaitMin = (liveRes.status === 'live' && liveRes.items[0]) ? liveRes.items[0].etaMin : 5;
             const rideMin = Math.max(8, Math.round(stopCount * (bus.category === 'AIR' ? 5.5 : 3.8)));
+            const walkStartMin = boardMatch?.walkMin || 0;
+            const walkEndMin = alightMatch?.walkMin || 0;
             const endpoints = getActiveBusEndpoints(bus, dir);
             matches.push({
               mode: 'BUS',
@@ -3218,7 +4379,11 @@
               stopCount: displayStopCount,
               fare: bus.fare,
               liveRes,
-              totalTime: rideMin + firstWaitMin,
+              walkStartMin,
+              walkStartDistM: boardMatch?.walkDistM || 0,
+              walkEndMin,
+              walkEndDistM: alightMatch?.walkDistM || 0,
+              totalTime: walkStartMin + rideMin + firstWaitMin + walkEndMin,
               rideTime: rideMin,
               transfers: 0,
               destName: endpoints.dest
@@ -3230,152 +4395,511 @@
       return matches;
     }
 
+    function findDirectBusRoutes(origCode, destCode, fromLive = false) {
+      return findDirectBusRoutesForPlaces(makeMtrPlace(origCode), makeMtrPlace(destCode), fromLive);
+    }
+
+    function findDirectGmbAndFeederOptions(origPlace, destPlace, existingBusRoutes = new Set()) {
+      const results = [];
+      if (!origPlace || !destPlace) return results;
+      const origWalkMap = getWalkableMtrMap(origPlace, 900);
+      const destWalkMap = getWalkableMtrMap(destPlace, 900);
+      const seenKeys = new Set();
+
+      const pushFeeder = (feeder, mtrCode, walkInfo, isDestFeeder) => {
+        if (!feeder || !feeder.route) return;
+        const routeKey = `${feeder.mode}:${feeder.route}`;
+        if (seenKeys.has(routeKey)) return;
+        if (feeder.mode === 'BUS' && existingBusRoutes.has(feeder.route.toUpperCase())) return;
+        seenKeys.add(routeKey);
+
+        const walkMin = walkInfo?.walkMin || 0;
+        const rideMin = feeder.rideMin || 15;
+        const mtrName = MTR_STATIONS[mtrCode]?.name || '';
+        const boardLabel = isDestFeeder ? `${mtrName}站附近` : origPlace.name;
+        const alightLabel = isDestFeeder ? destPlace.name : `${mtrName}站附近`;
+
+        results.push({
+          mode: 'FEEDER_DIRECT',
+          feederMode: feeder.mode,
+          region: feeder.region || '',
+          route: feeder.route,
+          boardLabel,
+          alightLabel,
+          note: feeder.note || '',
+          fare: Number(feeder.fare) || 0,
+          rideTime: rideMin,
+          walkStartMin: isDestFeeder ? walkMin : 0,
+          walkStartDistM: isDestFeeder ? (walkInfo?.distM || 0) : 0,
+          walkEndMin: isDestFeeder ? 0 : walkMin,
+          walkEndDistM: isDestFeeder ? 0 : (walkInfo?.distM || 0),
+          totalTime: walkMin + rideMin + 4,
+          transfers: 0,
+          tag: feeder.mode === 'GMB' ? '專線小巴直達' : '直達接駁巴士'
+        });
+      };
+
+      (destPlace.feeders || []).forEach(f => {
+        for (const mCode of (f.mtr || [])) {
+          if (origWalkMap.has(mCode)) {
+            pushFeeder(f, mCode, origWalkMap.get(mCode), true);
+            break;
+          }
+        }
+      });
+
+      (origPlace.feeders || []).forEach(f => {
+        for (const mCode of (f.mtr || [])) {
+          if (destWalkMap.has(mCode)) {
+            pushFeeder(f, mCode, destWalkMap.get(mCode), false);
+            break;
+          }
+        }
+      });
+
+      // Also match curated GMB_FEATURED_ROUTES when both ends match walkable MTR hubs
+      GMB_FEATURED_ROUTES.forEach(g => {
+        const key = `GMB:${g.code}`;
+        if (seenKeys.has(key)) return;
+        const origHit = (g.mtr || []).find(m => origWalkMap.has(m));
+        const destHit = (g.mtr || []).find(m => destWalkMap.has(m));
+        if (origHit && destHit && origHit !== destHit) {
+          seenKeys.add(key);
+          const w1 = origWalkMap.get(origHit);
+          const w2 = destWalkMap.get(destHit);
+          results.push({
+            mode: 'FEEDER_DIRECT',
+            feederMode: 'GMB',
+            region: g.region,
+            route: g.code,
+            boardLabel: `${MTR_STATIONS[origHit]?.name || ''}（${g.orig}線）`,
+            alightLabel: `${MTR_STATIONS[destHit]?.name || ''}（${g.dest}線）`,
+            note: `${GMB_REGION_META[g.region]?.name || ''}專線小巴：${g.orig} ⇄ ${g.dest}`,
+            fare: 8.5,
+            rideTime: 18,
+            walkStartMin: w1?.walkMin || 0,
+            walkStartDistM: w1?.distM || 0,
+            walkEndMin: w2?.walkMin || 0,
+            walkEndDistM: w2?.distM || 0,
+            totalTime: (w1?.walkMin || 0) + (w2?.walkMin || 0) + 22,
+            transfers: 0,
+            tag: '專線小巴直達'
+          });
+        }
+      });
+
+      return results;
+    }
+
+    function computePlannerOptions(origPlace, destPlace, fromLive = false) {
+      if (!origPlace || !destPlace || origPlace.id === destPlace.id) {
+        return { options: [], mtrOrigins: new Set(), lrtOrigins: new Set(), busMatches: [] };
+      }
+
+      const options = [];
+      const mtrOrigins = new Set();
+      const lrtOrigins = new Set();
+
+      // 1. Direct Walking Option for short trips (<= 1.3 km)
+      const directDistM = haversineMeters(origPlace.lat, origPlace.lng, destPlace.lat, destPlace.lng);
+      if (Number.isFinite(directDistM) && directDistM > 0 && directDistM <= 1300) {
+        const walkMin = estimateWalkMinutes(directDistM);
+        options.push({
+          mode: 'WALK',
+          distM: directDistM,
+          walkMin,
+          totalTime: walkMin,
+          fare: 0,
+          transfers: 0,
+          tag: '步行直達'
+        });
+      }
+
+      // 2. Direct / 1-Transfer Light Rail trip (NW New Territories)
+      const origLrt = findNearestLrtStation(origPlace);
+      const destLrt = findNearestLrtStation(destPlace);
+      if (origLrt && destLrt && origLrt.id !== destLrt.id) {
+        const lr = findLightRailRoute(origLrt.id, destLrt.id);
+        if (lr) {
+          lrtOrigins.add(origLrt.id);
+          options.push({
+            mode: 'LRT',
+            origLrtId: origLrt.id,
+            destLrtId: destLrt.id,
+            walkStartMin: origLrt.walkMin,
+            walkStartDistM: origLrt.distM,
+            walkEndMin: destLrt.walkMin,
+            walkEndDistM: destLrt.distM,
+            lrtRoute: lr,
+            totalTime: origLrt.walkMin + lr.rideMin + destLrt.walkMin + (lr.transfers === 0 ? 4 : 6),
+            fare: lr.fare,
+            transfers: lr.transfers,
+            tag: lr.transfers === 0 ? '輕鐵直達' : '輕鐵轉乘'
+          });
+        }
+      }
+
+      // 3. Direct Bus options (from BUS_ROUTES with live official KMB/Citybus ETAs)
+      const busMatches = findDirectBusRoutesForPlaces(origPlace, destPlace, fromLive);
+      const matchedBusNos = new Set();
+      busMatches.forEach(b => {
+        matchedBusNos.add(b.bus.route.toUpperCase());
+        b.tag = '直達巴士免轉車';
+        options.push(b);
+      });
+
+      // 4. Direct Green Minibus & Direct Feeder Bus options
+      const directFeeders = findDirectGmbAndFeederOptions(origPlace, destPlace, matchedBusNos);
+      directFeeders.forEach(f => options.push(f));
+
+      // 5. Door-to-Door Multimodal Rail options (Access + MTR + Egress)
+      const origAccesses = getPlaceAccessOptions(origPlace);
+      const destAccesses = getPlaceAccessOptions(destPlace);
+      const seenRailSig = new Set();
+
+      origAccesses.forEach(oa => {
+        destAccesses.forEach(da => {
+          if (oa.mtrCode === da.mtrCode) return;
+          const mtrPlans = [];
+          const mtrFast = findMtrRoute(oa.mtrCode, da.mtrCode, 0, true);
+          const mtrFewest = findMtrRoute(oa.mtrCode, da.mtrCode, 20, true);
+          const mtrAel = (oa.mtrCode === 'AIR' || da.mtrCode === 'AIR' || oa.mtrCode === 'AWE' || da.mtrCode === 'AWE')
+            ? findMtrRoute(oa.mtrCode, da.mtrCode, 0, false) : null;
+
+          if (mtrAel) mtrPlans.push({ plan: mtrAel, baseTag: '機場快綫特快' });
+          if (mtrFast && (!mtrAel || JSON.stringify(mtrFast.legs) !== JSON.stringify(mtrAel.legs))) {
+            mtrPlans.push({ plan: mtrFast, baseTag: '港鐵最快' });
+          }
+          if (mtrFewest && mtrFast && mtrFewest.transfers < mtrFast.transfers) {
+            mtrPlans.push({ plan: mtrFewest, baseTag: '港鐵最少轉乘' });
+          }
+
+          mtrPlans.forEach(({ plan, baseTag }) => {
+            const legSig = plan.legs.filter(l => l.type === 'ride').map(l => `${l.line}:${l.stations[0]}-${l.stations[l.stations.length - 1]}`).join('|');
+            const oaSig = `${oa.type}:${oa.feeder?.route || oa.origLrtId || ''}:${oa.mtrCode}`;
+            const daSig = `${da.type}:${da.feeder?.route || da.origLrtId || ''}:${da.mtrCode}`;
+            const sig = `${oaSig}=>${legSig}=>${daSig}`;
+            if (seenRailSig.has(sig)) return;
+            seenRailSig.add(sig);
+
+            const totalTime = Math.round(plan.totalTime + oa.accessTime + da.accessTime);
+            const fare = Math.round((plan.fare + oa.accessFare + da.accessFare) * 10) / 10;
+            const transfers = plan.transfers + oa.accessTransfers + da.accessTransfers;
+
+            let tag = baseTag;
+            if (oa.type === 'lrt' || da.type === 'lrt') tag = '輕鐵＋港鐵';
+            else if (oa.type === 'feeder' && da.type === 'feeder') tag = '轉乘接駁＋港鐵';
+            else if (oa.type === 'feeder' || da.type === 'feeder') {
+              const f = oa.type === 'feeder' ? oa.feeder : da.feeder;
+              tag = f.mode === 'GMB' ? '港鐵＋小巴' : '港鐵＋巴士';
+            }
+
+            mtrOrigins.add(oa.mtrCode);
+            if (oa.type === 'lrt' && oa.origLrtId) lrtOrigins.add(oa.origLrtId);
+
+            options.push({
+              ...plan,
+              origPlace,
+              destPlace,
+              origAccess: oa,
+              destAccess: da,
+              totalTime,
+              fare,
+              transfers,
+              tag
+            });
+          });
+        });
+      });
+
+      // Deduplicate rail plans sharing the exact same MTR core & keep the fastest access pair per feeder mode
+      const filteredOptions = [];
+      const coreMap = new Map();
+      options.forEach(opt => {
+        if (opt.mode !== 'MTR') {
+          filteredOptions.push(opt);
+          return;
+        }
+        const coreKey = `${opt.origAccess?.type}:${opt.origAccess?.feeder?.mode || ''}:${opt.destAccess?.type}:${opt.destAccess?.feeder?.mode || ''}:${opt.legs.filter(l => l.type === 'ride').map(l => l.line).join('-')}`;
+        const prev = coreMap.get(coreKey);
+        if (!prev || opt.totalTime < prev.totalTime) {
+          coreMap.set(coreKey, opt);
+        }
+      });
+      coreMap.forEach(v => filteredOptions.push(v));
+
+      // Sort by user preference
+      if (state.planPref === 'fastest') {
+        filteredOptions.sort((a, b) => a.totalTime - b.totalTime);
+      } else if (state.planPref === 'fewest') {
+        filteredOptions.sort((a, b) => (a.transfers - b.transfers) || (a.totalTime - b.totalTime));
+      } else if (state.planPref === 'cheapest') {
+        filteredOptions.sort((a, b) => (a.fare - b.fare) || (a.totalTime - b.totalTime));
+      }
+
+      // Ensure variety (keep top 6 distinct options, always keeping direct bus/GMB/LRT/walk if found)
+      const finalOpts = filteredOptions.slice(0, 6);
+      return { options: finalOpts, mtrOrigins, lrtOrigins, busMatches };
+    }
+
     // =========================================================================
-    // 6. RENDERING: TAB 1 — MULTIMODAL ROUTE PLANNER
+    // 6C. RENDERING: TAB 1 — MULTIMODAL ROUTE PLANNER
     // =========================================================================
     const QUICK_TRIPS = [
-      { o: 'MOK', d: 'CAB', label: '旺角 → 銅鑼灣' },
-      { o: 'SHT', d: 'CEN', label: '沙田 → 中環' },
-      { o: 'TUM', d: 'TST', label: '屯門 → 尖沙咀' },
-      { o: 'KWT', d: 'TST', label: '觀塘 → 尖沙咀' },
-      { o: 'TKO', d: 'KWT', label: '將軍澳 → 觀塘' },
-      { o: 'MOK', d: 'AIR', label: '旺角 → 機場' },
-      { o: 'YUL', d: 'CAB', label: '元朗 → 銅鑼灣' }
+      { oId: 'place-harbour-city', dId: 'place-times-square', label: '海港城 → 時代廣場' },
+      { oId: 'place-langham-place', dId: 'place-the-peak', label: '朗豪坊 → 太平山頂' },
+      { oId: 'place-apm', dId: 'place-sai-kung', label: '觀塘 apm → 西貢市中心' },
+      { oCode: 'MOK', dId: 'place-qmh', label: '旺角 → 瑪麗醫院' },
+      { oId: 'place-festival-walk', dId: 'place-science-park', label: '又一城 → 香港科學園' },
+      { oId: 'place-tmh', dCode: 'MOK', label: '屯門醫院 → 旺角' },
+      { oId: 'place-central-piers', dId: 'place-hk-airport', label: '中環碼頭 → 機場' }
     ];
+
+    function setPlannerEndpoint(isOrigin, place) {
+      if (!place) return;
+      if (isOrigin) {
+        state.originPlace = place;
+        if (place.mtrHint || place.mtrCode) state.originCode = place.mtrHint || place.mtrCode;
+        else {
+          const near = findNearestMtrStations(place, 1)[0];
+          if (near) state.originCode = near.code;
+        }
+        const el = document.getElementById('input-origin');
+        if (el) el.value = formatPlaceInputText(place);
+        const clr = document.getElementById('origin-clear');
+        if (clr) clr.classList.remove('hidden');
+      } else {
+        state.destPlace = place;
+        if (place.mtrHint || place.mtrCode) state.destCode = place.mtrHint || place.mtrCode;
+        else {
+          const near = findNearestMtrStations(place, 1)[0];
+          if (near) state.destCode = near.code;
+        }
+        const el = document.getElementById('input-dest');
+        if (el) el.value = formatPlaceInputText(place);
+        const clr = document.getElementById('dest-clear');
+        if (clr) clr.classList.remove('hidden');
+      }
+    }
 
     function renderQuickTrips() {
       const el = document.getElementById('quick-trips');
-      el.innerHTML = QUICK_TRIPS.map(t => `
-        <button type="button" data-o="${t.o}" data-d="${t.d}"
+      el.innerHTML = QUICK_TRIPS.map((t, i) => `
+        <button type="button" data-qt-idx="${i}"
           class="quick-trip-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-[var(--foreground)] transition-colors">
           ${t.label}
         </button>
       `).join('');
       el.querySelectorAll('.quick-trip-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.originCode = btn.dataset.o;
-          state.destCode = btn.dataset.d;
-          document.getElementById('input-origin').value = `${MTR_STATIONS[state.originCode].name} ${MTR_STATIONS[state.originCode].en}`;
-          document.getElementById('input-dest').value = `${MTR_STATIONS[state.destCode].name} ${MTR_STATIONS[state.destCode].en}`;
+          const t = QUICK_TRIPS[Number(btn.dataset.qtIdx)];
+          const op = t.oId ? makePlaceFromCatalog(t.oId) : makeMtrPlace(t.oCode);
+          const dp = t.dId ? makePlaceFromCatalog(t.dId) : makeMtrPlace(t.dCode);
+          setPlannerEndpoint(true, op);
+          setPlannerEndpoint(false, dp);
           renderPlannerResults();
         });
       });
     }
 
-    function setupStationAutocomplete(inputId, listId, isOrigin) {
+    function setupPlaceAutocomplete(inputId, listId, clearBtnId, isOrigin) {
       const input = document.getElementById(inputId);
       const dropdown = document.getElementById(listId);
+      const clearBtn = document.getElementById(clearBtnId);
+      let debounceTimer = null;
+      let reqSeq = 0;
 
-      const renderList = (query) => {
-        const q = query.trim().toLowerCase();
-        const matches = Object.entries(MTR_STATIONS).filter(([code, st]) => {
-          if (!q) return ['CEN','ADM','CAB','TST','MOK','KWT','SHT','TUM','YUL','TSW','TKO','AIR','HUH','KOT'].includes(code);
-          return st.name.includes(q) || st.en.toLowerCase().includes(q) || code.toLowerCase().includes(q);
-        }).slice(0, 12);
+      const syncClear = () => {
+        if (clearBtn) clearBtn.classList.toggle('hidden', !input.value.trim());
+      };
 
-        if (matches.length === 0) {
-          dropdown.innerHTML = `<div class="p-3 text-xs text-[var(--muted-foreground)]">找不到符合「${escapeHtml(query)}」的車站</div>`;
-        } else {
-          dropdown.innerHTML = matches.map(([code, st]) => {
-            const dots = STATION_LINES[code].map(lc =>
-              `<span class="inline-block w-2.5 h-2.5 rounded-full shrink-0" style="background:${MTR_LINES[lc].color}" title="${MTR_LINES[lc].name}"></span>`
-            ).join('');
-            return `
-              <button type="button" data-code="${code}"
-                class="w-full px-3 py-2 text-left hover:bg-[var(--accent)] flex items-center justify-between gap-2 text-sm border-b border-[var(--card-border)] last:border-0">
-                <div class="truncate">
-                  <span class="font-semibold text-[var(--foreground)]">${st.name}</span>
-                  <span class="text-xs text-[var(--muted-foreground)] ml-1.5">${st.en}</span>
-                </div>
-                <div class="flex items-center gap-1 shrink-0">${dots}</div>
-              </button>
-            `;
-          }).join('');
-        }
-        dropdown.classList.remove('hidden');
+      const renderPlaceRow = (p, globalIdx) => {
+        const pillCls = PLACE_CATEGORY_STYLES[p.category] || PLACE_CATEGORY_STYLES['香港地址'];
+        return `
+          <button type="button" data-pidx="${globalIdx}"
+            class="ac-place-item w-full px-3 py-2 text-left hover:bg-[var(--accent)] flex items-start justify-between gap-2 text-sm border-b border-[var(--card-border)] last:border-0">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 ${pillCls}">${escapeHtml(p.category)}</span>
+                <span class="font-semibold text-[var(--foreground)] truncate">${escapeHtml(p.name)}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">
+                ${escapeHtml(p.subtitle || '')}${p.en && !p.subtitle?.includes(p.en) ? ` ・ ${escapeHtml(p.en)}` : ''}
+              </div>
+            </div>
+            <span class="text-xs text-[var(--muted-foreground)] shrink-0 mt-1">›</span>
+          </button>
+        `;
+      };
 
-        dropdown.querySelectorAll('button[data-code]').forEach(btn => {
+      const attachHandlers = (allPlaces) => {
+        dropdown.querySelectorAll('.ac-place-item').forEach(btn => {
           btn.addEventListener('mousedown', (e) => {
             e.preventDefault();
-            const c = btn.dataset.code;
-            if (isOrigin) state.originCode = c;
-            else state.destCode = c;
-            input.value = `${MTR_STATIONS[c].name} ${MTR_STATIONS[c].en}`;
+            const chosen = allPlaces[Number(btn.dataset.pidx)];
+            if (!chosen) return;
+            setPlannerEndpoint(isOrigin, chosen);
             dropdown.classList.add('hidden');
             renderPlannerResults();
           });
         });
       };
 
-      input.addEventListener('focus', () => renderList(''));
-      input.addEventListener('input', () => renderList(input.value));
-      input.addEventListener('blur', () => setTimeout(() => dropdown.classList.add('hidden'), 150));
+      const renderDropdown = (query, onlineResults = null, isSearchingOnline = false) => {
+        const q = (query || '').trim();
+        const local = searchLocalPlaces(q);
+        const allPlaces = [...local];
+        let html = '';
+
+        if (!q) {
+          html += `<div class="px-3 py-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] bg-[var(--content)] border-b border-[var(--card-border)]">熱門地點及主要車站</div>`;
+        } else if (local.length > 0) {
+          html += `<div class="px-3 py-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] bg-[var(--content)] border-b border-[var(--card-border)]">地點／商場／醫院／車站建議</div>`;
+        }
+
+        html += local.map((p, idx) => renderPlaceRow(p, idx)).join('');
+
+        if (q.length >= 2) {
+          if (isSearchingOnline) {
+            html += `<div class="px-3 py-2 text-xs text-[var(--muted-foreground)] bg-[var(--content)] border-t border-[var(--card-border)]">正在搜尋全港地址、大廈及設施（政府開放數據）...</div>`;
+          } else if (Array.isArray(onlineResults)) {
+            const localNorms = new Set(local.map(x => normalizeSearchToken(x.name)));
+            const freshOnline = onlineResults.filter(x => !localNorms.has(normalizeSearchToken(x.name)));
+            if (freshOnline.length > 0) {
+              html += `<div class="px-3 py-1.5 text-[11px] font-semibold text-[var(--muted-foreground)] bg-[var(--content)] border-y border-[var(--card-border)]">全港地址／大廈／設施搜尋結果（香港政府開放數據）</div>`;
+              freshOnline.forEach(p => {
+                const idx = allPlaces.length;
+                allPlaces.push(p);
+                html += renderPlaceRow(p, idx);
+              });
+            }
+          }
+        }
+
+        if (allPlaces.length === 0 && !isSearchingOnline) {
+          html = `<div class="p-3 text-xs text-[var(--muted-foreground)]">找不到符合「${escapeHtml(q)}」的香港地點，請嘗試其他名稱（如海港城、瑪麗醫院、彌敦道100號）</div>`;
+        }
+
+        dropdown.innerHTML = html;
+        dropdown.classList.remove('hidden');
+        attachHandlers(allPlaces);
+      };
+
+      const triggerSearch = (query) => {
+        const q = (query || '').trim();
+        renderDropdown(q, null, q.length >= 2);
+        if (debounceTimer) clearTimeout(debounceTimer);
+        if (q.length < 2) return;
+        const mySeq = ++reqSeq;
+        debounceTimer = setTimeout(async () => {
+          const online = await searchLiveHkPlaces(q);
+          if (mySeq !== reqSeq) return;
+          if (document.activeElement !== input) return;
+          renderDropdown(input.value, online, false);
+        }, 300);
+      };
+
+      syncClear();
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          input.value = '';
+          syncClear();
+          input.focus();
+          renderDropdown('', null, false);
+        });
+      }
+      input.addEventListener('focus', () => {
+        syncClear();
+        renderDropdown('', null, false);
+      });
+      input.addEventListener('input', () => {
+        syncClear();
+        triggerSearch(input.value);
+      });
+      input.addEventListener('blur', () => {
+        setTimeout(() => dropdown.classList.add('hidden'), 180);
+      });
+    }
+
+    function formatEndpointSummary(place) {
+      if (!place) return '';
+      if (place.kind === 'mtr') return `${place.name}（港鐵站）`;
+      const near = findNearestMtrStations(place, 1)[0];
+      if (near && near.distM <= 1100) {
+        return `${place.name}（近${MTR_STATIONS[near.code]?.name || ''}站 步行約 ${near.walkMin} 分鐘）`;
+      }
+      if (place.lrtId && LRT_STATIONS[place.lrtId]) {
+        return `${place.name}（輕鐵${LRT_STATIONS[place.lrtId].name}站）`;
+      }
+      if (place.feeders && place.feeders.length > 0) {
+        const f = place.feeders[0];
+        return `${place.name}（可轉乘 ${f.mode === 'GMB' ? '小巴' : '巴士'} ${f.route}）`;
+      }
+      if (near) {
+        return `${place.name}（距最近${MTR_STATIONS[near.code]?.name || ''}站約 ${formatDistanceText(near.distM)}）`;
+      }
+      return place.name;
     }
 
     function renderPlannerResults(fromLive = false) {
       const container = document.getElementById('planner-results');
       const heading = document.getElementById('planner-heading');
+      const contextEl = document.getElementById('planner-context');
       const meta = document.getElementById('planner-meta');
 
-      const orig = MTR_STATIONS[state.originCode];
-      const dest = MTR_STATIONS[state.destCode];
+      if (!state.originPlace) {
+        state.originPlace = makePlaceFromCatalog('place-harbour-city') || makeMtrPlace(state.originCode);
+      }
+      if (!state.destPlace) {
+        state.destPlace = makePlaceFromCatalog('place-times-square') || makeMtrPlace(state.destCode);
+      }
 
-      if (!orig || !dest || state.originCode === state.destCode) {
+      const origPlace = state.originPlace;
+      const destPlace = state.destPlace;
+
+      if (!origPlace || !destPlace || origPlace.id === destPlace.id) {
         heading.textContent = '請選擇不同的起點及終點';
+        if (contextEl) contextEl.textContent = '';
         container.innerHTML = `
           <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)]">
-            起點與終點相同，請選擇其他目的地或點擊左側「熱門路線快選」。
+            起點與終點相同，請輸入其他香港地點或點擊左側「熱門地點路線快選」。
           </div>
         `;
         return;
       }
 
-      heading.textContent = `${orig.name} → ${dest.name}`;
-
-      // 1. Compute MTR options
-      const mtrFast = findMtrRoute(state.originCode, state.destCode, 0, true);
-      const mtrFewest = findMtrRoute(state.originCode, state.destCode, 20, true);
-      const mtrAel = (state.originCode === 'AIR' || state.destCode === 'AIR' || state.originCode === 'AWE' || state.destCode === 'AWE')
-        ? findMtrRoute(state.originCode, state.destCode, 0, false) : null;
-
-      const options = [];
-      if (mtrAel) {
-        mtrAel.tag = '機場快綫特快';
-        options.push(mtrAel);
-      }
-      if (mtrFast && (!mtrAel || JSON.stringify(mtrFast.legs) !== JSON.stringify(mtrAel.legs))) {
-        mtrFast.tag = '港鐵最快';
-        options.push(mtrFast);
-      }
-      if (mtrFewest && mtrFast && mtrFewest.transfers < mtrFast.transfers) {
-        mtrFewest.tag = '港鐵最少轉乘';
-        options.push(mtrFewest);
+      heading.textContent = `${origPlace.name} → ${destPlace.name}`;
+      if (contextEl) {
+        contextEl.textContent = `起點：${formatEndpointSummary(origPlace)} ｜ 終點：${formatEndpointSummary(destPlace)}`;
       }
 
-      // 2. Compute Direct Bus options (with real data.etabus.gov.hk / Citybus ETAs)
-      const busMatches = findDirectBusRoutes(state.originCode, state.destCode, fromLive);
-      busMatches.forEach(b => {
-        b.tag = '直達巴士免轉車';
-        options.push(b);
-      });
+      const { options, mtrOrigins, lrtOrigins, busMatches } = computePlannerOptions(origPlace, destPlace, fromLive);
+      state.plannerActiveMtrOrigins = mtrOrigins;
+      state.plannerActiveLrtOrigins = lrtOrigins;
 
-      // Sort by user preference
-      if (state.planPref === 'fastest') {
-        options.sort((a, b) => a.totalTime - b.totalTime);
-      } else if (state.planPref === 'fewest') {
-        options.sort((a, b) => (a.transfers - b.transfers) || (a.totalTime - b.totalTime));
-      } else if (state.planPref === 'cheapest') {
-        options.sort((a, b) => (a.fare - b.fare) || (a.totalTime - b.totalTime));
+      const mtrCnt = options.filter(o => o.mode === 'MTR').length;
+      const busCnt = options.filter(o => o.mode === 'BUS').length;
+      const otherCnt = options.length - mtrCnt - busCnt;
+      meta.textContent = `找到 ${options.length} 個建議方案（港鐵 ${mtrCnt}・直達巴士 ${busCnt}${otherCnt > 0 ? `・其他接駁/步行 ${otherCnt}` : ''}）`;
+
+      if (options.length === 0) {
+        container.innerHTML = `
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)]">
+            暫未能找到合適嘅公共交通組合，請嘗試輸入較近嘅主要地點或車站。
+          </div>
+        `;
+        return;
       }
-
-      meta.textContent = `找到 ${options.length} 個建議方案（港鐵 ${options.filter(o => o.mode === 'MTR').length} 個・直達巴士 ${busMatches.length} 個）`;
 
       container.innerHTML = options.map((opt, idx) => {
-        if (opt.mode === 'MTR') return renderMtrPlanCard(opt, idx, fromLive);
-        return renderBusPlanCard(opt, idx === 0);
+        if (opt.mode === 'WALK') return renderWalkPlanCard(opt, idx === 0);
+        if (opt.mode === 'LRT') return renderLrtPlanCard(opt, idx === 0, fromLive);
+        if (opt.mode === 'FEEDER_DIRECT') return renderGmbOrFeederPlanCard(opt, idx === 0);
+        if (opt.mode === 'BUS') return renderBusPlanCard(opt, idx === 0);
+        return renderMtrPlanCard(opt, idx, fromLive);
       }).join('');
 
-      // Attach expand / preview handlers
+      // Expand / collapse handlers
       container.querySelectorAll('.plan-toggle-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const target = document.getElementById(btn.dataset.target);
@@ -3385,6 +4909,7 @@
         });
       });
 
+      // Preview MTR on schematic map
       container.querySelectorAll('.btn-preview-on-map').forEach(btn => {
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.optidx);
@@ -3413,6 +4938,7 @@
         });
       });
 
+      // Jump to live bus stop ETA
       container.querySelectorAll('.btn-jump-bus').forEach(btn => {
         btn.addEventListener('click', () => {
           state.selectedBusId = btn.dataset.busid;
@@ -3424,6 +4950,100 @@
           renderBusDetail();
         });
       });
+
+      // Jump to live GMB route ETA
+      container.querySelectorAll('.btn-jump-gmb').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const region = btn.dataset.gmbRegion || 'NT';
+          const code = btn.dataset.gmbCode;
+          if (!code) return;
+          switchTab('gmb');
+          selectGmbRoute(region, code, 0, 0, 1);
+        });
+      });
+
+      // Jump to live Bus lookup for feeder bus routes
+      container.querySelectorAll('.btn-jump-bus-lookup').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const route = btn.dataset.busRoute;
+          if (!route) return;
+          switchTab('bus');
+          await handleLiveBusRouteSearch(route);
+        });
+      });
+
+      // Jump to live Light Rail station board
+      container.querySelectorAll('.btn-jump-lrt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const lrtId = Number(btn.dataset.lrtId);
+          if (LRT_STATIONS[lrtId]) jumpToLrtStation(lrtId);
+        });
+      });
+    }
+
+    function renderAccessStepHtml(place, access, isOrigin) {
+      if (!access || (access.type === 'walk' && access.distM < 30 && place?.kind === 'mtr')) return '';
+      const mtrName = MTR_STATIONS[access.mtrCode]?.name || '';
+      if (access.type === 'walk') {
+        if (access.needsFeeder) {
+          return `
+            <div class="relative pl-6 pb-3">
+              <div class="absolute left-[9px] top-2 bottom-0 w-1 border-l-2 border-dashed border-[var(--warning)]"></div>
+              <div class="text-xs px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--warning)] text-[var(--foreground)]">
+                ⚠ ${isOrigin ? `由 <strong>${escapeHtml(place.name)}</strong>` : `前往 <strong>${escapeHtml(place.name)}</strong>`} 距最近港鐵<strong>${mtrName}站</strong>約 ${formatDistanceText(access.distM)}（建議乘搭當地接駁交通）
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div class="relative pl-6 pb-3">
+            <div class="absolute left-[9px] top-2 bottom-0 w-1 border-l-2 border-dashed border-[var(--muted-foreground)]"></div>
+            <div class="text-xs px-2.5 py-1.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] inline-flex flex-wrap items-center gap-1.5">
+              <span>🚶 ${isOrigin ? `由 <strong>${escapeHtml(place.name)}</strong> 步行至 <strong>${mtrName}站</strong>` : `由 <strong>${mtrName}站</strong> 步行至 <strong>${escapeHtml(place.name)}</strong>`}</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">（直線約 ${formatDistanceText(access.distM)}・約 ${access.walkMin} 分鐘）</span>
+            </div>
+          </div>
+        `;
+      }
+      if (access.type === 'feeder' && access.feeder) {
+        const f = access.feeder;
+        const isGmb = f.mode === 'GMB';
+        const btnHtml = isGmb
+          ? `<button type="button" data-gmb-region="${escapeHtml(f.region || 'NT')}" data-gmb-code="${escapeHtml(f.route)}" class="btn-jump-gmb text-[11px] px-2 py-0.5 rounded bg-[#008751] text-white font-semibold hover:opacity-90">查小巴實時 →</button>`
+          : (f.mode === 'BUS' ? `<button type="button" data-bus-route="${escapeHtml(f.route)}" class="btn-jump-bus-lookup text-[11px] px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">查巴士實時 →</button>` : '');
+        const modeLbl = isGmb ? '專線小巴' : (f.mode === 'NLB' ? '嶼巴' : (f.mode === 'NR' ? '居民巴士' : '接駁巴士'));
+        return `
+          <div class="relative pl-6 pb-3">
+            <div class="absolute left-[9px] top-2 bottom-0 w-1 border-l-2 border-dashed border-[var(--primary)]"></div>
+            <div class="text-xs px-2.5 py-2 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[11px] font-bold text-white" style="background:${isGmb ? '#008751' : '#E31D1A'}">${modeLbl} ${escapeHtml(f.route)}</span>
+                <span>${isOrigin ? `由 <strong>${escapeHtml(place.name)}</strong> → <strong>${mtrName}站</strong>` : `由 <strong>${mtrName}站</strong> → <strong>${escapeHtml(place.name)}</strong>`}</span>
+                <span class="text-[var(--muted-foreground)] tabular-nums">約 ${f.rideMin} 分鐘・$${Number(f.fare || 0).toFixed(1)}</span>
+                ${btnHtml}
+              </div>
+              ${f.note ? `<div class="text-[11px] text-[var(--muted-foreground)]">${escapeHtml(f.note)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+      if (access.type === 'lrt' && access.lrtRoute) {
+        const lrtFrom = isOrigin ? LRT_STATIONS[access.origLrtId]?.name : LRT_STATIONS[access.interchangeLrtId]?.name;
+        const lrtTo = isOrigin ? LRT_STATIONS[access.interchangeLrtId]?.name : LRT_STATIONS[access.origLrtId]?.name;
+        const routesLbl = access.lrtRoute.routes.join(' / ');
+        return `
+          <div class="relative pl-6 pb-3">
+            <div class="absolute left-[9px] top-2 bottom-0 w-1 border-l-2 border-dashed border-[#D3A809]"></div>
+            <div class="text-xs px-2.5 py-2 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] flex flex-wrap items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-[#D3A809] text-[#111111]">輕鐵 ${escapeHtml(routesLbl)}</span>
+              <span>${escapeHtml(lrtFrom)}站 → ${escapeHtml(lrtTo)}站</span>
+              <span class="text-[var(--muted-foreground)] tabular-nums">（${access.lrtRoute.totalStops} 站・約 ${access.lrtRoute.rideMin} 分鐘・$${access.lrtRoute.fare.toFixed(1)}）</span>
+              <button type="button" data-lrt-id="${isOrigin ? access.origLrtId : access.interchangeLrtId}" class="btn-jump-lrt text-[11px] px-2 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] font-semibold hover:bg-[var(--accent)]">查輕鐵月台 →</button>
+            </div>
+          </div>
+        `;
+      }
+      return '';
     }
 
     function renderMtrPlanCard(opt, optIdx, fromLive = false) {
@@ -3431,6 +5051,10 @@
       const uid = `plan-mtr-${Math.random().toString(36).slice(2, 8)}`;
       const rideLegs = opt.legs.filter(l => l.type === 'ride');
       const firstLeg = rideLegs[0];
+      const origPlace = opt.origPlace;
+      const destPlace = opt.destPlace;
+      const oa = opt.origAccess;
+      const da = opt.destAccess;
 
       // 100% Official Live MTR Next Train API lookup for first ride leg
       let liveMtrRowHtml = '';
@@ -3449,7 +5073,7 @@
           const trains = matchedDir?.trains || [];
           if (trains.length > 0) {
             liveMtrRowHtml = `
-              <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] font-medium">${escapeHtml(matchedDir.plat)}號月台</span>
+              <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[var(--muted-foreground)] font-medium">${MTR_STATIONS[opt.origCode]?.name || ''}站 ${escapeHtml(matchedDir.plat)}號月台</span>
               ${trains.slice(0, 2).map((t, ti) => `
                 <span class="px-2 py-0.5 rounded font-mono font-semibold tabular-nums ${ti === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}">
                   <span data-eta-ts="${t.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(t.etaTs, 'compact')}</span> (${t.clock}${t.dest ? ' 往' + escapeHtml(t.dest) : ''})
@@ -3469,7 +5093,21 @@
         }
       }
 
-      const pillsHtml = rideLegs.map((leg, i) => {
+      const accessPill = (acc) => {
+        if (!acc) return '';
+        if (acc.type === 'feeder' && acc.feeder) {
+          const isGmb = acc.feeder.mode === 'GMB';
+          return `<span class="px-2 py-0.5 rounded text-xs font-bold text-white" style="background:${isGmb ? '#008751' : '#E31D1A'}">${isGmb ? '小巴' : (acc.feeder.mode === 'NLB' ? '嶼巴' : '巴士')} ${escapeHtml(acc.feeder.route)}</span>`;
+        }
+        if (acc.type === 'lrt' && acc.lrtRoute) {
+          return `<span class="px-2 py-0.5 rounded text-xs font-bold bg-[#D3A809] text-[#111111]">輕鐵 ${escapeHtml(acc.lrtRoute.routes[0])}</span>`;
+        }
+        return '';
+      };
+
+      const oPill = accessPill(oa);
+      const dPill = accessPill(da);
+      const mtrPills = rideLegs.map((leg, i) => {
         const line = MTR_LINES[leg.line];
         return `
           ${i > 0 ? '<span class="text-[var(--muted-foreground)] text-xs">→</span>' : ''}
@@ -3478,8 +5116,12 @@
           </span>
         `;
       }).join('');
+      const pillsHtml = `${oPill ? `${oPill}<span class="text-[var(--muted-foreground)] text-xs">→</span>` : ''}${mtrPills}${dPill ? `<span class="text-[var(--muted-foreground)] text-xs">→</span>${dPill}` : ''}`;
 
-      const stepsHtml = opt.legs.map(leg => {
+      const startAccessHtml = renderAccessStepHtml(origPlace, oa, true);
+      const endAccessHtml = renderAccessStepHtml(destPlace, da, false);
+
+      const stepsHtml = startAccessHtml + opt.legs.map(leg => {
         if (leg.type === 'ride') {
           const line = MTR_LINES[leg.line];
           const fromSt = MTR_STATIONS[leg.stations[0]];
@@ -3517,7 +5159,7 @@
             </div>
           `;
         }
-      }).join('');
+      }).join('') + endAccessHtml;
 
       return `
         <div class="bg-[var(--card)] border ${isTop ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl overflow-hidden">
@@ -3526,12 +5168,14 @@
               <div class="space-y-2 min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5">
                   ${isTop ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">推薦</span>' : ''}
-                  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${opt.tag}</span>
+                  <span class="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)]">${escapeHtml(opt.tag)}</span>
                   <div class="flex flex-wrap items-center gap-1">${pillsHtml}</div>
                 </div>
                 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
-                  <span>共 <strong class="text-[var(--foreground)] tabular-nums">${opt.totalStops}</strong> 站</span>
+                  <span>港鐵 <strong class="text-[var(--foreground)] tabular-nums">${opt.totalStops}</strong> 站</span>
                   <span>轉乘 <strong class="text-[var(--foreground)] tabular-nums">${opt.transfers}</strong> 次</span>
+                  ${oa?.type === 'walk' && oa.distM >= 30 && !oa.needsFeeder ? `<span>起點步行約 <strong class="text-[var(--foreground)] tabular-nums">${oa.walkMin}</strong> 分鐘</span>` : ''}
+                  ${da?.type === 'walk' && da.distM >= 30 && !da.needsFeeder ? `<span>終點步行約 <strong class="text-[var(--foreground)] tabular-nums">${da.walkMin}</strong> 分鐘</span>` : ''}
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5 text-xs">
                   <span class="text-[var(--muted-foreground)]">港鐵官方實時：</span>
@@ -3541,7 +5185,7 @@
 
               <div class="text-right shrink-0">
                 <div class="text-xl font-bold tabular-nums text-[var(--foreground)]">${opt.totalTime} <span class="text-xs font-normal text-[var(--muted-foreground)]">分鐘</span></div>
-                <div class="text-xs text-[var(--muted-foreground)] tabular-nums">成人八達通 <strong class="text-[var(--foreground)]">$${opt.fare.toFixed(1)}</strong></div>
+                <div class="text-xs text-[var(--muted-foreground)] tabular-nums">預計車費 <strong class="text-[var(--foreground)]">$${opt.fare.toFixed(1)}</strong></div>
               </div>
             </div>
 
@@ -3600,10 +5244,10 @@
                 </div>
                 <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   <span class="inline-flex flex-wrap items-center gap-1">
-                    上車站：${boardInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${boardInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(boardInfo.cleanName)}</strong>${renderBusStopCodeBadge(boardInfo, 'xs')}
+                    上車站：${boardInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${boardInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(boardInfo.cleanName)}</strong>${renderBusStopCodeBadge(boardInfo, 'xs')}${opt.walkStartMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkStartMin}分）</span>` : ''}
                   </span>
                   <span class="inline-flex flex-wrap items-center gap-1">
-                    落車站：${alightInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${alightInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(alightInfo.cleanName)}</strong>${renderBusStopCodeBadge(alightInfo, 'xs')}
+                    落車站：${alightInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${alightInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(alightInfo.cleanName)}</strong>${renderBusStopCodeBadge(alightInfo, 'xs')}${opt.walkEndMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkEndMin}分）</span>` : ''}
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -3644,6 +5288,145 @@
                 ${idx < opt.segmentStops.length - 1 ? '<span class="text-[var(--muted-foreground)]">→</span>' : ''}
               `;
               }).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGmbOrFeederPlanCard(opt, isTop) {
+      const isGmb = opt.feederMode === 'GMB';
+      const badgeBg = isGmb ? '#008751' : (opt.feederMode === 'NLB' ? '#006B6B' : '#E31D1A');
+      const modeLbl = isGmb ? `${GMB_REGION_META[opt.region]?.name || ''}綠Van` : (opt.feederMode === 'NLB' ? '嶼巴' : (opt.feederMode === 'NR' ? '居民巴士' : '巴士'));
+      const actionBtn = isGmb
+        ? `<button type="button" data-gmb-region="${escapeHtml(opt.region || 'NT')}" data-gmb-code="${escapeHtml(opt.route)}"
+             class="btn-jump-gmb text-xs px-2.5 py-1 rounded-md text-white font-semibold hover:opacity-90" style="background:#008751">
+             查看小巴官方實時到站 →
+           </button>`
+        : (opt.feederMode === 'BUS'
+            ? `<button type="button" data-bus-route="${escapeHtml(opt.route)}"
+                 class="btn-jump-bus-lookup text-xs px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold hover:opacity-90">
+                 查看巴士官方實時到站 →
+               </button>`
+            : '');
+
+      return `
+        <div class="bg-[var(--card)] border ${isTop ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl p-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-2 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isTop ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">推薦</span>' : ''}
+                <span class="px-2 py-0.5 rounded text-xs font-bold text-white tabular-nums" style="background:${badgeBg}">
+                  ${escapeHtml(modeLbl)} ${escapeHtml(opt.route)}
+                </span>
+                <span class="px-2 py-0.5 rounded text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)]">${escapeHtml(opt.tag)}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>上車：<strong class="text-[var(--foreground)]">${escapeHtml(opt.boardLabel)}</strong>${opt.walkStartMin ? `（步行約${opt.walkStartMin}分）` : ''}</span>
+                <span>落車：<strong class="text-[var(--foreground)]">${escapeHtml(opt.alightLabel)}</strong>${opt.walkEndMin ? `（步行約${opt.walkEndMin}分）` : ''}</span>
+              </div>
+              ${opt.note ? `<div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(opt.note)}</div>` : ''}
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xl font-bold tabular-nums text-[var(--foreground)]">${opt.totalTime} <span class="text-xs font-normal text-[var(--muted-foreground)]">分鐘</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">預計車費 <strong class="text-[var(--foreground)]">$${opt.fare.toFixed(1)}</strong></div>
+              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">車程約 ${opt.rideTime} 分鐘</div>
+            </div>
+          </div>
+          ${actionBtn ? `<div class="mt-3 pt-3 border-t border-[var(--card-border)] flex justify-end">${actionBtn}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function renderLrtPlanCard(opt, isTop, fromLive = false) {
+      const live = liveLrtCache[opt.origLrtId];
+      const isFresh = live && live.status !== 'error' && live.status !== 'loading' && (Date.now() - live.fetchedAt < 60000);
+      if (!fromLive && !isFresh) {
+        fetchLiveLrtSchedule(opt.origLrtId);
+      }
+
+      const targetRoutes = new Set(opt.lrtRoute.legs[0]?.routeNos || opt.lrtRoute.routes);
+      let liveHtml = '';
+      if (!live || live.status === 'loading') {
+        liveHtml = `<span class="text-xs text-[var(--muted-foreground)]">正在向輕鐵官方 API 讀取實時月台班次...</span>`;
+      } else if (live.status === 'live') {
+        const matched = [];
+        live.platforms.forEach(p => {
+          p.trains.forEach(t => {
+            if (targetRoutes.has(t.routeNo) && t.etaTs) {
+              matched.push({ plat: p.platformId, ...t });
+            }
+          });
+        });
+        matched.sort((a, b) => a.etaTs - b.etaTs);
+        if (matched.length > 0) {
+          liveHtml = matched.slice(0, 2).map((t, ti) => `
+            <span class="px-2 py-0.5 rounded font-mono font-semibold tabular-nums ${ti === 0 ? 'bg-[#D3A809] text-[#111111]' : 'bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]'}">
+              ${escapeHtml(t.routeNo)}・${escapeHtml(t.plat)}號台 <span data-eta-ts="${t.etaTs}" data-eta-fmt="compact">${formatEtaCountdown(t.etaTs, 'compact')}</span>
+            </span>
+          `).join('');
+        } else {
+          liveHtml = `<span class="text-xs text-[var(--muted-foreground)]">此方向輕鐵現時暫無預報班次</span>`;
+        }
+      } else if (live.status === 'error') {
+        liveHtml = `<span class="text-xs text-[var(--error)]">未能連線輕鐵官方實時 API</span>`;
+      } else {
+        liveHtml = `<span class="text-xs text-[var(--muted-foreground)]">${escapeHtml(live.message || '現時暫無列車班次')}</span>`;
+      }
+
+      const origName = LRT_STATIONS[opt.origLrtId]?.name || '';
+      const destName = LRT_STATIONS[opt.destLrtId]?.name || '';
+      const routesText = opt.lrtRoute.routes.join(' / ');
+
+      return `
+        <div class="bg-[var(--card)] border ${isTop ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl p-4">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-2 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isTop ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">推薦</span>' : ''}
+                <span class="px-2 py-0.5 rounded text-xs font-bold bg-[#D3A809] text-[#111111] tabular-nums">輕鐵 ${escapeHtml(routesText)}</span>
+                <span class="px-2 py-0.5 rounded text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)]">${escapeHtml(opt.tag)}</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span>上車：<strong class="text-[var(--foreground)]">${escapeHtml(origName)}輕鐵站</strong>${opt.walkStartMin ? `（步行約${opt.walkStartMin}分）` : ''}</span>
+                <span>落車：<strong class="text-[var(--foreground)]">${escapeHtml(destName)}輕鐵站</strong>${opt.walkEndMin ? `（步行約${opt.walkEndMin}分）` : ''}</span>
+                <span>共 <strong class="text-[var(--foreground)] tabular-nums">${opt.lrtRoute.totalStops}</strong> 站</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="text-[var(--muted-foreground)]">輕鐵官方實時：</span>
+                ${liveHtml}
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xl font-bold tabular-nums text-[var(--foreground)]">${opt.totalTime} <span class="text-xs font-normal text-[var(--muted-foreground)]">分鐘</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">八達通車費 <strong class="text-[var(--foreground)]">$${opt.fare.toFixed(1)}</strong></div>
+            </div>
+          </div>
+          <div class="mt-3 pt-3 border-t border-[var(--card-border)] flex justify-end">
+            <button type="button" data-lrt-id="${opt.origLrtId}"
+              class="btn-jump-lrt text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-[var(--foreground)] font-medium">
+              查看輕鐵月台實時班次 →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderWalkPlanCard(opt, isTop) {
+      return `
+        <div class="bg-[var(--card)] border ${isTop ? 'border-[var(--primary)]' : 'border-[var(--border)]'} rounded-xl p-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="space-y-1.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isTop ? '<span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)]">推薦</span>' : ''}
+                <span class="px-2 py-0.5 rounded text-xs font-bold bg-[var(--success)] text-white">🚶 步行直達</span>
+                <span class="text-xs text-[var(--muted-foreground)]">直線距離約 <strong class="text-[var(--foreground)] tabular-nums">${formatDistanceText(opt.distM)}</strong></span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">兩地距離好近，建議直接步行前往（按路面繞行估算）</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xl font-bold tabular-nums text-[var(--foreground)]">${opt.walkMin} <span class="text-xs font-normal text-[var(--muted-foreground)]">分鐘</span></div>
+              <div class="text-xs text-[var(--muted-foreground)] tabular-nums">車費 <strong class="text-[var(--foreground)]">$0.0</strong></div>
             </div>
           </div>
         </div>
@@ -5323,15 +7106,13 @@
       });
 
       document.getElementById('btn-set-orig').addEventListener('click', () => {
-        state.originCode = code;
-        document.getElementById('input-origin').value = `${st.name} ${st.en}`;
+        setPlannerEndpoint(true, makeMtrPlace(code));
         switchTab('planner');
         renderPlannerResults();
       });
 
       document.getElementById('btn-set-dest').addEventListener('click', () => {
-        state.destCode = code;
-        document.getElementById('input-dest').value = `${st.name} ${st.en}`;
+        setPlannerEndpoint(false, makeMtrPlace(code));
         switchTab('planner');
         renderPlannerResults();
       });
@@ -6035,12 +7816,19 @@
         await fetchLiveLrtSchedule(state.selectedLrtStationId, true);
         await pollLrtSavedStationsLive();
       } else if (state.activeTab === 'planner') {
-        const originLines = STATION_LINES[state.originCode] || [];
-        const busMatches = findDirectBusRoutes(state.originCode, state.destCode, true);
-        await Promise.all([
-          ...originLines.map(lc => fetchLiveMtrSchedule(lc, state.originCode, true)),
-          ...busMatches.map(m => ensureLiveBusRoute(m.bus, m.dir, true))
-        ]);
+        const mtrCodes = [...(state.plannerActiveMtrOrigins || [])];
+        if (mtrCodes.length === 0 && state.originCode) mtrCodes.push(state.originCode);
+        const lrtIds = [...(state.plannerActiveLrtOrigins || [])];
+        const origP = state.originPlace || makeMtrPlace(state.originCode);
+        const destP = state.destPlace || makeMtrPlace(state.destCode);
+        const busMatches = (origP && destP) ? findDirectBusRoutesForPlaces(origP, destP, true) : [];
+        const tasks = [];
+        mtrCodes.forEach(code => {
+          (STATION_LINES[code] || []).forEach(lc => tasks.push(fetchLiveMtrSchedule(lc, code, true)));
+        });
+        lrtIds.forEach(id => tasks.push(fetchLiveLrtSchedule(id, true)));
+        busMatches.forEach(m => tasks.push(ensureLiveBusRoute(m.bus, m.dir, true)));
+        await Promise.all(tasks);
         renderPlannerResults(true);
       }
     }
@@ -6069,17 +7857,75 @@
       // Live API connect button
       document.getElementById('btn-live-api').addEventListener('click', tryConnectLiveAPI);
 
+      // Default planner places (Harbour City -> Times Square)
+      state.originPlace = makePlaceFromCatalog('place-harbour-city');
+      state.destPlace = makePlaceFromCatalog('place-times-square');
+
       // Planner listeners
-      setupStationAutocomplete('input-origin', 'ac-origin', true);
-      setupStationAutocomplete('input-dest', 'ac-dest', false);
+      setupPlaceAutocomplete('input-origin', 'ac-origin', 'origin-clear', true);
+      setupPlaceAutocomplete('input-dest', 'ac-dest', 'dest-clear', false);
       renderQuickTrips();
 
+      const gpsBtn = document.getElementById('btn-origin-gps');
+      if (gpsBtn) {
+        gpsBtn.addEventListener('click', () => {
+          if (!navigator.geolocation) {
+            document.getElementById('planner-results').innerHTML = `<div class="bg-[var(--card)] border border-[var(--error)] rounded-xl p-4 text-xs text-[var(--error)]">此瀏覽器不支援 GPS 定位功能，請直接輸入出發地點。</div>`;
+            return;
+          }
+          const prevTxt = gpsBtn.textContent;
+          gpsBtn.disabled = true;
+          gpsBtn.textContent = '定位中...';
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              gpsBtn.disabled = false;
+              gpsBtn.textContent = prevTxt;
+              const lat = pos.coords.latitude;
+              const lng = pos.coords.longitude;
+              if (!isWithinHongKong(lat, lng)) {
+                document.getElementById('planner-results').innerHTML = `<div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-4 text-xs text-[var(--foreground)]">偵測到你目前位置不在香港範圍內（${lat.toFixed(4)}, ${lng.toFixed(4)}），請手動輸入香港出發地點。</div>`;
+                return;
+              }
+              const gpsPlace = {
+                id: `gps:${lat.toFixed(4)}:${lng.toFixed(4)}`,
+                kind: 'gps',
+                category: '目前位置',
+                name: '目前位置',
+                shortName: '目前位置',
+                en: '',
+                subtitle: `GPS 座標 ${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+                lat,
+                lng,
+                mtrCode: null,
+                mtrHint: null,
+                lrtId: null,
+                aliases: ['目前位置', 'gps'],
+                feeders: []
+              };
+              const near = findNearestMtrStations(gpsPlace, 1)[0];
+              if (near) gpsPlace.subtitle = `近${MTR_STATIONS[near.code]?.name || ''}站（直線約 ${formatDistanceText(near.distM)}）`;
+              setPlannerEndpoint(true, gpsPlace);
+              renderPlannerResults();
+            },
+            () => {
+              gpsBtn.disabled = false;
+              gpsBtn.textContent = prevTxt;
+              document.getElementById('planner-results').innerHTML = `<div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-4 text-xs text-[var(--foreground)]">未能取得 GPS 定位權限，請容許瀏覽器定位或直接輸入香港地點。</div>`;
+            },
+            { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 }
+          );
+        });
+      }
+
       document.getElementById('btn-swap-od').addEventListener('click', () => {
-        const tmp = state.originCode;
+        const tmpPlace = state.originPlace;
+        const tmpCode = state.originCode;
+        state.originPlace = state.destPlace;
         state.originCode = state.destCode;
-        state.destCode = tmp;
-        document.getElementById('input-origin').value = `${MTR_STATIONS[state.originCode].name} ${MTR_STATIONS[state.originCode].en}`;
-        document.getElementById('input-dest').value = `${MTR_STATIONS[state.destCode].name} ${MTR_STATIONS[state.destCode].en}`;
+        state.destPlace = tmpPlace;
+        state.destCode = tmpCode;
+        if (state.originPlace) setPlannerEndpoint(true, state.originPlace);
+        if (state.destPlace) setPlannerEndpoint(false, state.destPlace);
         renderPlannerResults();
       });
 
@@ -6094,27 +7940,36 @@
         });
       });
 
-      const resolveStationText = (val, fallbackCode) => {
-        const q = val.trim().toLowerCase();
-        if (!q) return fallbackCode;
-        const exact = Object.entries(MTR_STATIONS).find(([c, st]) =>
-          `${st.name} ${st.en}`.toLowerCase() === q || st.name === val.trim() || st.en.toLowerCase() === q || c.toLowerCase() === q
-        );
-        if (exact) return exact[0];
-        const partial = Object.entries(MTR_STATIONS).find(([c, st]) =>
-          st.name.includes(val.trim()) || st.en.toLowerCase().includes(q)
-        );
-        return partial ? partial[0] : fallbackCode;
-      };
-
-      const runPlanFromInputs = () => {
+      const runPlanFromInputs = async () => {
         const oIn = document.getElementById('input-origin');
         const dIn = document.getElementById('input-dest');
-        state.originCode = resolveStationText(oIn.value, state.originCode);
-        state.destCode = resolveStationText(dIn.value, state.destCode);
-        oIn.value = `${MTR_STATIONS[state.originCode].name} ${MTR_STATIONS[state.originCode].en}`;
-        dIn.value = `${MTR_STATIONS[state.destCode].name} ${MTR_STATIONS[state.destCode].en}`;
-        renderPlannerResults();
+        const btn = document.getElementById('btn-plan-go');
+        const prevText = btn ? btn.textContent : '搜尋建議路線';
+        if (btn) { btn.disabled = true; btn.textContent = '搜尋地點及路線中...'; }
+        try {
+          const [resolvedOrig, resolvedDest] = await Promise.all([
+            resolveFreeTextPlace(oIn.value, state.originPlace),
+            resolveFreeTextPlace(dIn.value, state.destPlace)
+          ]);
+          const missing = [];
+          if (!resolvedOrig) missing.push(`出發地「${escapeHtml(oIn.value.trim() || '空白')}」`);
+          if (!resolvedDest) missing.push(`目的地「${escapeHtml(dIn.value.trim() || '空白')}」`);
+          if (missing.length > 0) {
+            document.getElementById('planner-heading').textContent = '未能辨識地點';
+            document.getElementById('planner-results').innerHTML = `
+              <div class="bg-[var(--card)] border border-[var(--warning)] rounded-xl p-5 text-sm text-[var(--foreground)] space-y-2">
+                <div class="font-semibold">找不到以下香港地點：${missing.join('、')}</div>
+                <div class="text-xs text-[var(--muted-foreground)]">請喺下拉建議清單選擇，或嘗試輸入商場／醫院／大學／街道地址／港鐵或輕鐵站名（例如：海港城、瑪麗醫院、太平山頂、西貢、香港科學園）。</div>
+              </div>
+            `;
+            return;
+          }
+          setPlannerEndpoint(true, resolvedOrig);
+          setPlannerEndpoint(false, resolvedDest);
+          renderPlannerResults();
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = prevText; }
+        }
       };
 
       document.getElementById('btn-plan-go').addEventListener('click', runPlanFromInputs);
