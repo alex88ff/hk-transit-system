@@ -293,7 +293,7 @@
           <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
             <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
-                <input id="bus-search" type="text" placeholder="輸入任何九巴／城巴路線（如 1A、2A、40X、968）"
+                <input id="bus-search" type="text" placeholder="輸入路線、站名或巴士站編號（如 1A、KT622、001313）"
                   class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
@@ -1475,6 +1475,7 @@
       expandedBusStopId: null,
       busOpFilter: 'ALL',
       busSearchQuery: '',
+      busStopFilter: '',
       // Green Minibus (GMB) state
       gmbRegionFilter: 'ALL', // ALL | HKI | KLN | NT
       gmbSearchQuery: '',
@@ -1726,6 +1727,116 @@
         }
       }
       return found;
+    }
+
+    function parseBusStopNumberInfo(stopObj, operator = '') {
+      const rawName = (stopObj?.name || '').trim();
+      const rawEn = (stopObj?.en || '').trim();
+      const officialId = (stopObj?.stopId || '').trim();
+      const seq = (stopObj && stopObj.seq != null && !isNaN(Number(stopObj.seq))) ? Number(stopObj.seq) : null;
+
+      let poleCode = '';
+      let cleanName = rawName;
+      let cleanEn = rawEn;
+
+      const tcPoleRe = /\s*[（(]([A-Z]{2}\d{3}[A-Z]?|[A-Z]\d{1,2})[）)]\s*$/;
+      const enPoleRe = /\s*[（(]([A-Z]{2}\d{3}[A-Z]?)[）)]\s*$/;
+
+      const tcMatch = rawName.match(tcPoleRe);
+      if (tcMatch) {
+        poleCode = tcMatch[1];
+        cleanName = rawName.replace(tcPoleRe, '').trim() || rawName;
+      } else {
+        const enMatch = rawEn.match(enPoleRe);
+        if (enMatch) {
+          poleCode = enMatch[1];
+        }
+      }
+
+      if (poleCode && rawEn) {
+        const stripEnRe = new RegExp(`\\s*[（(]${poleCode}[）)]\\s*$`);
+        cleanEn = rawEn.replace(stripEnRe, '').trim() || rawEn;
+      }
+
+      const isCtbSixDigit = /^\d{6}$/.test(officialId);
+      let badgeKind = '';
+      let badgeCode = '';
+      let badgeText = '';
+      let badgeTitle = '';
+      let copyCode = '';
+
+      if (poleCode) {
+        badgeKind = 'pole';
+        badgeCode = poleCode;
+        badgeText = poleCode;
+        copyCode = poleCode;
+        badgeTitle = officialId
+          ? `九巴站柱／月台編號 ${poleCode}（官方車站代碼：${officialId}）`
+          : `九巴站柱／月台編號 ${poleCode}`;
+      } else if (isCtbSixDigit) {
+        badgeKind = 'ctb';
+        badgeCode = officialId;
+        badgeText = '#' + officialId;
+        copyCode = officialId;
+        badgeTitle = `城巴官方巴士站編號：${officialId}`;
+      } else if (officialId) {
+        badgeKind = 'kmb-id';
+        badgeCode = officialId.length > 8 ? officialId.slice(0, 6) : officialId;
+        badgeText = '#' + badgeCode;
+        copyCode = officialId;
+        badgeTitle = `九巴官方車站代碼：${officialId}`;
+      }
+
+      return {
+        rawName,
+        rawEn,
+        cleanName,
+        cleanEn,
+        poleCode,
+        officialId,
+        seq,
+        isCtbSixDigit,
+        badgeKind,
+        badgeCode,
+        badgeText,
+        badgeTitle,
+        copyCode
+      };
+    }
+
+    function renderBusStopCodeBadge(info, size = 'sm') {
+      if (!info || !info.badgeCode) return '';
+      const colorCls = (info.badgeKind === 'pole' || info.badgeKind === 'ctb')
+        ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)] border-[var(--border)]'
+        : 'bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--border)]';
+      const sizeCls = size === 'xs'
+        ? 'px-1 py-0.5 text-[10px] leading-none'
+        : 'px-1.5 py-0.5 text-[11px] leading-tight';
+      return `<span class="shrink-0 font-mono font-semibold tabular-nums rounded border ${colorCls} ${sizeCls}" title="${escapeHtml(info.badgeTitle)}">${escapeHtml(info.badgeText)}</span>`;
+    }
+
+    async function copyTextToClipboard(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
     }
 
     // Polite concurrency batch helper so we never overwhelm data.etabus.gov.hk / Azure Front Door
@@ -3044,6 +3155,7 @@
     function findDirectBusRoutes(origCode, destCode, fromLive = false) {
       const matches = [];
       const origName = MTR_STATIONS[origCode]?.name || '';
+      const destNameTc = MTR_STATIONS[destCode]?.name || '';
       BUS_ROUTES.forEach(bus => {
         if (!bus.stops || bus.stops.length === 0) return;
         for (let dir = 0; dir <= 1; dir++) {
@@ -3072,6 +3184,22 @@
             const officialStop = (liveCache && liveCache.stops)
               ? matchOfficialStop(liveCache.stops, orderedStops[boardIdx], origName)
               : null;
+            let officialAlightStop = (liveCache && liveCache.stops)
+              ? matchOfficialStop(liveCache.stops, orderedStops[alightIdx], destNameTc)
+              : null;
+            if (officialStop && officialAlightStop && Number(officialAlightStop.seq) <= Number(officialStop.seq)) {
+              officialAlightStop = null;
+            }
+            let segmentStops = orderedStops.slice(boardIdx, alightIdx + 1);
+            let displayStopCount = stopCount;
+            if (liveCache && Array.isArray(liveCache.stops) && officialStop && officialAlightStop) {
+              const bLiveIdx = liveCache.stops.indexOf(officialStop);
+              const aLiveIdx = liveCache.stops.indexOf(officialAlightStop);
+              if (bLiveIdx >= 0 && aLiveIdx > bLiveIdx) {
+                segmentStops = liveCache.stops.slice(bLiveIdx, aLiveIdx + 1);
+                displayStopCount = aLiveIdx - bLiveIdx;
+              }
+            }
             const liveRes = officialStop
               ? getLiveBusStopETAs(bus, dir, officialStop)
               : { status: liveCache?.error ? 'error' : 'loading', items: [], sourceLabel: 'data.etabus.gov.hk' };
@@ -3085,9 +3213,9 @@
               boardIdx,
               alightIdx,
               boardStop: officialStop || orderedStops[boardIdx],
-              alightStop: orderedStops[alightIdx],
-              segmentStops: orderedStops.slice(boardIdx, alightIdx + 1),
-              stopCount,
+              alightStop: officialAlightStop || orderedStops[alightIdx],
+              segmentStops,
+              stopCount: displayStopCount,
               fare: bus.fare,
               liveRes,
               totalTime: rideMin + firstWaitMin,
@@ -3290,6 +3418,7 @@
           state.selectedBusId = btn.dataset.busid;
           state.busDirection = Number(btn.dataset.dir);
           state.expandedBusStopId = btn.dataset.stopid;
+          state.busStopFilter = '';
           switchTab('bus');
           renderBusList();
           renderBusDetail();
@@ -3437,6 +3566,8 @@
       const uid = `plan-bus-${Math.random().toString(36).slice(2, 8)}`;
       const badgeTextColor = opt.bus.color === '#F5B800' ? '#111111' : '#FFFFFF';
       const lr = opt.liveRes || { status: 'loading', items: [] };
+      const boardInfo = parseBusStopNumberInfo(opt.boardStop, opt.bus.operator);
+      const alightInfo = parseBusStopNumberInfo(opt.alightStop, opt.bus.operator);
 
       let etaRowHtml = '';
       if (lr.status === 'live' && lr.items.length > 0) {
@@ -3467,9 +3598,13 @@
                   <span class="text-xs font-medium text-[var(--foreground)]">往 ${opt.destName}</span>
                   <span class="px-2 py-0.5 rounded text-xs bg-[var(--secondary)] text-[var(--secondary-foreground)]">免轉車直達</span>
                 </div>
-                <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span>上車站：<strong class="text-[var(--foreground)]">${opt.boardStop.name}</strong></span>
-                  <span>落車站：<strong class="text-[var(--foreground)]">${opt.alightStop.name}</strong></span>
+                <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                  <span class="inline-flex flex-wrap items-center gap-1">
+                    上車站：${boardInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${boardInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(boardInfo.cleanName)}</strong>${renderBusStopCodeBadge(boardInfo, 'xs')}
+                  </span>
+                  <span class="inline-flex flex-wrap items-center gap-1">
+                    落車站：${alightInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${alightInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(alightInfo.cleanName)}</strong>${renderBusStopCodeBadge(alightInfo, 'xs')}
+                  </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                   <span class="text-[var(--muted-foreground)]">官方實時到站：</span>
@@ -3498,12 +3633,17 @@
           <div id="${uid}" class="hidden px-4 pb-4 pt-3 border-t border-[var(--card-border)] bg-[var(--content)]">
             <div class="text-xs text-[var(--muted-foreground)] mb-2">途經車站（共 ${opt.segmentStops.length} 個站）：</div>
             <div class="flex flex-wrap items-center gap-1.5 text-xs">
-              ${opt.segmentStops.map((s, idx) => `
-                <span class="px-2 py-1 rounded ${idx === 0 || idx === opt.segmentStops.length - 1 ? 'bg-[var(--card)] border border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'}">
-                  ${s.name}
+              ${opt.segmentStops.map((s, idx) => {
+                const sInfo = parseBusStopNumberInfo(s, opt.bus.operator);
+                return `
+                <span class="px-2 py-1 rounded inline-flex items-center gap-1 ${idx === 0 || idx === opt.segmentStops.length - 1 ? 'bg-[var(--card)] border border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'}">
+                  <span class="font-mono tabular-nums">${sInfo.seq || (idx + 1)}.</span>
+                  <span>${escapeHtml(sInfo.cleanName)}</span>
+                  ${renderBusStopCodeBadge(sInfo, 'xs')}
                 </span>
                 ${idx < opt.segmentStops.length - 1 ? '<span class="text-[var(--muted-foreground)]">→</span>' : ''}
-              `).join('')}
+              `;
+              }).join('')}
             </div>
           </div>
         </div>
@@ -3549,16 +3689,19 @@
           }
         }
 
+        const stopInfo = parseBusStopNumberInfo({ name: item.stopName, stopId: item.stopId, seq: item.seq }, item.operator);
+
         return `
           <div class="p-3 rounded-lg border border-[var(--border)] bg-[var(--content)] flex items-center justify-between gap-2 cursor-pointer hover:border-[var(--primary)] transition-colors saved-stop-card"
             data-busid="${item.busId}" data-route="${item.route}" data-dir="${item.dir}" data-stopid="${item.stopId || ''}">
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
                 <span class="px-1.5 py-0.5 rounded text-xs font-bold tabular-nums shrink-0" style="background:${badgeColor};color:${textColor}">${item.route}</span>
-                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${item.stopName}</span>
+                <span class="text-xs font-semibold text-[var(--foreground)] truncate">${escapeHtml(stopInfo.cleanName)}</span>
+                ${renderBusStopCodeBadge(stopInfo, 'xs')}
                 ${liveSaved?.status === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0" title="官方實時"></span>' : ''}
               </div>
-              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">往 ${item.destName}</div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${item.seq ? `第 ${item.seq} 站・` : ''}往 ${escapeHtml(item.destName)}</div>
             </div>
             <div class="text-right shrink-0 flex items-center gap-2">
               <div>
@@ -3582,6 +3725,7 @@
           if (!bus) return;
           state.selectedBusId = bus.id;
           state.busDirection = Number(card.dataset.dir);
+          state.busStopFilter = '';
           const ordered = getActiveBusStops(bus, state.busDirection);
           const byStopId = card.dataset.stopid ? ordered.find(s => s.stopId === card.dataset.stopid) : null;
           state.expandedBusStopId = byStopId?.id || ordered[0]?.id || null;
@@ -3613,6 +3757,7 @@
         if (res && res.bus) {
           state.selectedBusId = res.bus.id;
           state.busDirection = res.dir;
+          state.busStopFilter = '';
           const stops = getActiveBusStops(res.bus, res.dir);
           state.expandedBusStopId = stops[0]?.id || null;
           state.busOpFilter = 'ALL';
@@ -3634,12 +3779,24 @@
       const list = document.getElementById('bus-route-list');
       const q = state.busSearchQuery.trim().toLowerCase();
 
+      const stopMatchesQuery = (b, s) => {
+        if (!s) return false;
+        if ((s.name || '').toLowerCase().includes(q)) return true;
+        if ((s.en || '').toLowerCase().includes(q)) return true;
+        if ((s.stopId || '').toLowerCase().includes(q)) return true;
+        const info = parseBusStopNumberInfo(s, b.operator);
+        return !!(info.poleCode && info.poleCode.toLowerCase().includes(q));
+      };
+
       const filtered = BUS_ROUTES.filter(b => {
         if (state.busOpFilter !== 'ALL' && b.category !== state.busOpFilter) return false;
         if (!q) return true;
         if (b.route.toLowerCase().includes(q)) return true;
-        if (b.orig.includes(q) || b.dest.includes(q)) return true;
-        return b.stops.some(s => s.name.includes(q) || (s.en || '').toLowerCase().includes(q));
+        if (b.orig.toLowerCase().includes(q) || b.dest.toLowerCase().includes(q)) return true;
+        if ((b.stops || []).some(s => stopMatchesQuery(b, s))) return true;
+        const cached0 = liveBusRouteCache[`${b.id}:0`]?.stops || [];
+        const cached1 = liveBusRouteCache[`${b.id}:1`]?.stops || [];
+        return cached0.some(s => stopMatchesQuery(b, s)) || cached1.some(s => stopMatchesQuery(b, s));
       });
 
       if (filtered.length === 0) {
@@ -3695,6 +3852,7 @@
         btn.addEventListener('click', () => {
           state.selectedBusId = btn.dataset.busid;
           state.busDirection = 0;
+          state.busStopFilter = '';
           const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
           state.expandedBusStopId = getActiveBusStops(bus, 0)[0]?.id || null;
           renderBusList();
@@ -3712,10 +3870,14 @@
       }
     }
 
-    function renderBusDetail(fromLiveFetch = false) {
+    function renderBusDetail(fromLiveFetch = false, resetScroll = false) {
       const container = document.getElementById('bus-detail-content');
       const prevScrollEl = document.getElementById('bus-stops-scroll');
-      const savedScrollTop = prevScrollEl ? prevScrollEl.scrollTop : 0;
+      const savedScrollTop = (!resetScroll && prevScrollEl) ? prevScrollEl.scrollTop : 0;
+      const prevFilterEl = document.getElementById('bus-stop-filter');
+      const filterWasFocused = document.activeElement === prevFilterEl;
+      const filterSelStart = filterWasFocused ? prevFilterEl.selectionStart : null;
+      const filterSelEnd = filterWasFocused ? prevFilterEl.selectionEnd : null;
 
       const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId) || BUS_ROUTES[0];
       const cacheKey = `${bus.id}:${state.busDirection}`;
@@ -3736,6 +3898,27 @@
       const apiError = liveMeta?.error || null;
       const dataTsClock = liveMeta?.dataTimestamp ? formatIsoToHKTime(liveMeta.dataTimestamp, true) : '';
       const nextPollIn = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
+      const filterQuery = (state.busStopFilter || '').trim().toLowerCase();
+
+      const mappedStops = orderedStops.map((stop, origIdx) => ({
+        stop,
+        origIdx,
+        stopInfo: parseBusStopNumberInfo(stop, bus.operator)
+      }));
+
+      const visibleStops = filterQuery
+        ? mappedStops.filter(({ stop, origIdx, stopInfo }) => {
+            const seqStr = String(stop.seq || origIdx + 1);
+            return (
+              seqStr === filterQuery ||
+              seqStr.includes(filterQuery) ||
+              (stop.name || '').toLowerCase().includes(filterQuery) ||
+              (stop.en || '').toLowerCase().includes(filterQuery) ||
+              (stop.stopId || '').toLowerCase().includes(filterQuery) ||
+              (stopInfo.poleCode || '').toLowerCase().includes(filterQuery)
+            );
+          })
+        : mappedStops;
 
       let stopsBodyHtml = '';
       if (isLoadingLive && !isLiveRoute) {
@@ -3754,14 +3937,25 @@
             </button>
           </div>
         `;
+      } else if (orderedStops.length > 0 && visibleStops.length === 0) {
+        stopsBodyHtml = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">找不到符合「${escapeHtml(state.busStopFilter)}」的車站</div>
+            <div class="text-xs text-[var(--muted-foreground)]">可輸入站名、站序（例如 6）、九巴站柱編號（例如 KT622）或城巴 6 位數站號（例如 001313）</div>
+            <button id="btn-clear-bus-stop-filter" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)]">
+              清除篩選
+            </button>
+          </div>
+        `;
       } else {
-        stopsBodyHtml = orderedStops.map((stop, idx) => {
+        stopsBodyHtml = visibleStops.map(({ stop, origIdx, stopInfo }) => {
           const isExpanded = stop.id === state.expandedBusStopId;
+          const stopSeqNum = stop.seq || origIdx + 1;
           const etaRes = getLiveBusStopETAs(bus, state.busDirection, stop);
           const firstItem = etaRes.items[0];
           const isSaved = state.savedStops.some(s =>
             s.busId === bus.id && s.dir === state.busDirection &&
-            (stop.stopId && s.stopId ? s.stopId === stop.stopId : s.stopIdx === idx)
+            (stop.stopId && s.stopId ? s.stopId === stop.stopId : s.stopIdx === origIdx)
           );
           const mtrChips = (stop.mtr || []).map(code => {
             const st = MTR_STATIONS[code];
@@ -3820,18 +4014,20 @@
           return `
             <div class="bus-timeline-item relative pl-8 pb-3">
               <div class="timeline-line" style="background:${bus.color};opacity:0.35"></div>
-              <div class="absolute left-[4px] top-3 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[10px] font-bold bg-[var(--card)]"
-                style="border-color:${bus.color};color:${bus.color}">
+              <div class="absolute left-0 top-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-bold tabular-nums"
+                style="${isExpanded ? `background:${bus.color};border-color:${bus.color};color:${textColor}` : `background:var(--card);border-color:${bus.color};color:${bus.color}`}"
+                title="第 ${stopSeqNum} 站">
+                ${stopSeqNum}
               </div>
 
               <div class="rounded-lg border ${isExpanded ? 'border-[var(--primary)] bg-[var(--content)]' : 'border-[var(--card-border)] hover:bg-[var(--content)]'} transition-colors overflow-hidden">
-                <button type="button" data-stopid="${stop.id}" data-idx="${idx}" class="bus-stop-row w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2">
-                  <div class="min-w-0">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-mono text-[var(--muted-foreground)] tabular-nums">${stop.seq || idx + 1}.</span>
-                      <span class="text-sm font-semibold text-[var(--foreground)] truncate">${stop.name}</span>
+                <button type="button" data-stopid="${stop.id}" data-idx="${origIdx}" class="bus-stop-row w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-sm font-semibold text-[var(--foreground)] truncate">${escapeHtml(stopInfo.cleanName)}</span>
+                      ${renderBusStopCodeBadge(stopInfo, 'sm')}
                     </div>
-                    <div class="text-xs text-[var(--muted-foreground)] truncate ml-5">${stop.en || ''}</div>
+                    ${stopInfo.cleanEn ? `<div class="text-xs text-[var(--muted-foreground)] truncate">${escapeHtml(stopInfo.cleanEn)}</div>` : ''}
                   </div>
 
                   <div class="text-right shrink-0 flex items-center gap-2">
@@ -3841,19 +4037,34 @@
                 </button>
 
                 ${isExpanded ? `
-                  <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-3">
+                  <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-2.5">
                     ${expandedCardsHtml}
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                      <div class="flex flex-wrap items-center gap-1.5">
-                        ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : `<span class="text-xs text-[var(--muted-foreground)]">車站代碼：${stop.stopId || '-'}</span>`}
-                      </div>
-                      ${stop.stopId ? `
-                        <button type="button" data-save-idx="${idx}"
-                          class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
-                          ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
+                    <div class="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-xs">
+                      <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] font-mono font-semibold tabular-nums text-[var(--foreground)]">第 ${stopSeqNum} 站</span>
+                      ${stopInfo.poleCode ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-mono font-bold tabular-nums">站柱編號 ${escapeHtml(stopInfo.poleCode)}</span>` : ''}
+                      ${stopInfo.officialId ? `
+                        <span class="text-[var(--muted-foreground)]">${stopInfo.isCtbSixDigit ? '官方巴士站編號：' : '官方車站代碼：'}<code class="font-mono text-[var(--foreground)] select-all break-all">${escapeHtml(stopInfo.officialId)}</code></span>
+                      ` : ''}
+                      ${stopInfo.copyCode ? `
+                        <button type="button" data-copy-code="${escapeHtml(stopInfo.copyCode)}"
+                          class="btn-copy-stop-code px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)] transition-colors shrink-0">
+                          複製編號
                         </button>
                       ` : ''}
                     </div>
+                    ${(mtrChips || stop.stopId) ? `
+                      <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : ''}
+                        </div>
+                        ${stop.stopId ? `
+                          <button type="button" data-save-idx="${origIdx}"
+                            class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
+                            ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
                   </div>
                 ` : ''}
               </div>
@@ -3861,6 +4072,8 @@
           `;
         }).join('');
       }
+
+      const showStopFilter = orderedStops.length > 0 && (isLiveRoute || !isLoadingLive);
 
       container.innerHTML = `
         <div class="p-4 border-b border-[var(--card-border)] space-y-3">
@@ -3904,8 +4117,18 @@
           <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] px-3 py-2 rounded-lg border border-[var(--card-border)]">
             ${bus.fare > 0 ? `<span>參考車費：<strong class="text-[var(--foreground)] tabular-nums">$${bus.fare.toFixed(1)}</strong></span>` : ''}
             <span>共 <strong class="text-[var(--foreground)] tabular-nums">${orderedStops.length}</strong> 個官方車站</span>
-            <span>點擊任意車站即查 <code class="font-mono">/eta/{stop_id}/${bus.route}/1</code></span>
+            <span>顯示巴士站序號及官方站編號・點擊車站查實時班次</span>
           </div>
+
+          ${showStopFilter ? `
+            <div class="relative">
+              <input id="bus-stop-filter" type="text" value="${escapeHtml(state.busStopFilter)}"
+                placeholder="篩選此路線車站（站名、站序或巴士站編號，如 KT622、001313）"
+                class="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              ${state.busStopFilter ? `<button id="bus-stop-filter-clear" type="button" class="absolute right-2 top-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5" title="清除篩選">✕</button>` : ''}
+            </div>
+          ` : ''}
         </div>
 
         <div id="bus-stops-scroll" class="p-4 max-h-[560px] overflow-y-auto">
@@ -3918,6 +4141,40 @@
         newScrollEl.scrollTop = savedScrollTop;
       }
 
+      const filterEl = document.getElementById('bus-stop-filter');
+      if (filterEl) {
+        if (filterWasFocused) {
+          filterEl.focus();
+          if (filterSelStart != null && filterSelEnd != null) {
+            try { filterEl.setSelectionRange(filterSelStart, filterSelEnd); } catch {}
+          }
+        }
+        filterEl.addEventListener('input', (e) => {
+          state.busStopFilter = e.target.value;
+          renderBusDetail(true, true);
+        });
+      }
+
+      const clearFilterBtn = document.getElementById('bus-stop-filter-clear');
+      if (clearFilterBtn) {
+        clearFilterBtn.addEventListener('click', () => {
+          state.busStopFilter = '';
+          renderBusDetail(true, true);
+          const inp = document.getElementById('bus-stop-filter');
+          if (inp) inp.focus();
+        });
+      }
+
+      const emptyClearBtn = document.getElementById('btn-clear-bus-stop-filter');
+      if (emptyClearBtn) {
+        emptyClearBtn.addEventListener('click', () => {
+          state.busStopFilter = '';
+          renderBusDetail(true, true);
+          const inp = document.getElementById('bus-stop-filter');
+          if (inp) inp.focus();
+        });
+      }
+
       const retryBtn = document.getElementById('btn-retry-bus-api');
       if (retryBtn) {
         retryBtn.addEventListener('click', () => ensureLiveBusRoute(bus, state.busDirection, true));
@@ -3928,7 +4185,8 @@
         dirBtn.addEventListener('click', () => {
           state.busDirection = state.busDirection === 0 ? 1 : 0;
           state.expandedBusStopId = null;
-          renderBusDetail();
+          state.busStopFilter = '';
+          renderBusDetail(false, true);
         });
       }
 
@@ -3938,6 +4196,23 @@
         state.lastRefreshSec = 0;
         await ensureLiveBusRoute(bus, state.busDirection, true);
         await pollSavedStopsLive();
+      });
+
+      container.querySelectorAll('.btn-copy-stop-code').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          const code = btn.dataset.copyCode;
+          const ok = await copyTextToClipboard(code);
+          if (ok) {
+            const prev = btn.textContent;
+            btn.textContent = '已複製 ✓';
+            btn.disabled = true;
+            setTimeout(() => {
+              btn.textContent = prev;
+              btn.disabled = false;
+            }, 1500);
+          }
+        });
       });
 
       container.querySelectorAll('.bus-stop-row').forEach(btn => {
@@ -3968,6 +4243,7 @@
           const idx = Number(btn.dataset.saveIdx);
           const stopObj = orderedStops[idx];
           if (!stopObj || !stopObj.stopId) return;
+          const stopInfo = parseBusStopNumberInfo(stopObj, bus.operator);
           const existIdx = state.savedStops.findIndex(s =>
             s.busId === bus.id && s.dir === state.busDirection && s.stopId === stopObj.stopId
           );
@@ -3982,6 +4258,7 @@
               stopIdx: idx,
               stopId: stopObj.stopId,
               seq: stopObj.seq,
+              poleCode: stopInfo.poleCode || '',
               stopName: stopObj.name,
               destName
             });
