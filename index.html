@@ -547,6 +547,10 @@
         <!-- iPhone Frosted Bottom Dock Shortcuts -->
         <div class="mt-8 sm:mt-10 flex justify-center">
           <div class="ios-dock overflow-x-auto no-scrollbar max-w-full">
+            <button type="button" data-launch="nearby" class="ios-dock-btn">
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#16A34A"></span>
+              📍 附近巴士站
+            </button>
             <button type="button" data-launch="xht" class="ios-dock-btn">
               <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:#C8102E"></span>
               過海隧巴
@@ -688,7 +692,7 @@
           <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
             <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
-                <input id="bus-search" type="text" placeholder="輸入路線、公司+號碼、站名或站柱編號（如 15、城巴 6、九巴 2X、KT622）"
+                <input id="bus-search" type="text" placeholder="搜尋路線或站柱編號（如 15、城巴 6、KT622）"
                   class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
@@ -698,11 +702,16 @@
                 title="同時向九巴（data.etabus.gov.hk）及城巴（rt.data.gov.hk）查詢此路線實時到站">
                 查實時
               </button>
+              <button id="btn-bus-gps-nearby" type="button"
+                class="px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)] shrink-0 whitespace-nowrap"
+                title="使用 GPS 定位顯示附近巴士站及可候車路線">
+                📍 附近
+              </button>
             </div>
 
             <!-- Operator Filter Pills -->
             <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap">
-              <button type="button" data-op="ALL" class="op-filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">全部路線</button>
+              <button type="button" data-op="ALL" class="op-filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">全部公司</button>
               <button type="button" data-op="KMB" class="op-filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">九巴 KMB</button>
               <button type="button" data-op="CTB" class="op-filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">城巴 CTB</button>
               <button type="button" data-op="XHT" class="op-filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">過海隧巴</button>
@@ -718,7 +727,7 @@
           <!-- Mobile Back Button -->
           <div id="bus-mobile-back" class="hidden lg:hidden px-4 py-2.5 border-b border-[var(--card-border)] bg-[var(--content)]">
             <button type="button" id="btn-bus-back" class="text-xs font-semibold text-[var(--link)] flex items-center gap-1">
-              ← 返回巴士路線列表
+              ← 返回附近巴士站
             </button>
           </div>
           <div id="bus-detail-content"></div>
@@ -2198,7 +2207,21 @@
       busOpFilter: 'ALL',
       busSearchQuery: '',
       busStopFilter: '',
+      busViewMode: 'nearby', // 'nearby' (GPS nearby bus stops) | 'route' (specific bus route timeline)
       busAllRoutes: { KMB: {}, CTB: {}, loadedKmb: false, loadedCtb: false, loading: false, fetchedAt: 0 },
+      nearbyGps: {
+        status: 'idle', // idle | locating | loading | ready | error | outside_hk
+        lat: null,
+        lng: null,
+        accuracy: null,
+        label: '',
+        error: '',
+        radiusM: 500,
+        stops: [],
+        selectedStopKey: null,
+        fetchedAt: 0,
+        ctbHydrating: false
+      },
       // Green Minibus (GMB) state
       gmbRegionFilter: 'ALL', // ALL | HKI | KLN | NT
       gmbSearchQuery: '',
@@ -3269,6 +3292,7 @@
             mtr: inferNearbyMtr(names[idx].name)
           }));
           liveBusRouteCache[cacheKey].stops = stops;
+          recordCtbStopRouteMapping(bus.route, stops);
         }
 
         liveBusRouteCache[cacheKey].origTc = origTc;
@@ -3508,6 +3532,538 @@
 
       if (!chosen) return null;
       return { bus: chosen.bus, dir: chosen.dir, matches: validMatches };
+    }
+
+    // =========================================================================
+    // 4A-2. GPS NEARBY BUS STOPS & LIVE STOP DEPARTURE ENGINE
+    //       - KMB/LWB: GET /v1/transport/kmb/stop + /stop-eta/{stop_id}
+    //       - Citybus: indexed official stops + /eta/CTB/{stop_id}/{route}
+    //       100% Real Official Data — NEVER fabricates arrival minutes!
+    // =========================================================================
+    let liveKmbAllStops = null;
+    let kmbAllStopsPromise = null;
+    const liveCtbStopRoutesCache = storage.get('hk_ctb_stop_routes_v1', {}); // stopId -> [route1, route2, ...]
+    const liveNearbyStopEtaCache = {}; // "KMB:stopId" | "CTB:stopId" -> { routes, fetchedAt, dataTimestamp, loading, error }
+    let nearbyCtbDiscoverKey = '';
+
+    const GPS_FALLBACK_SPOTS = [
+      { label: '旺角', lat: 22.3193, lng: 114.1694 },
+      { label: '尖沙咀', lat: 22.2976, lng: 114.1722 },
+      { label: '銅鑼灣', lat: 22.2802, lng: 114.1850 },
+      { label: '中環', lat: 22.2820, lng: 114.1585 },
+      { label: '觀塘', lat: 22.3121, lng: 114.2263 },
+      { label: '沙田', lat: 22.3822, lng: 114.1883 },
+      { label: '荃灣', lat: 22.3736, lng: 114.1178 },
+      { label: '屯門', lat: 22.3935, lng: 113.9735 }
+    ];
+
+    function recordCtbStopRouteMapping(route, stops) {
+      const r = String(route || '').trim().toUpperCase();
+      if (!r || !Array.isArray(stops)) return;
+      let changed = false;
+      stops.forEach(s => {
+        if (!s || !s.stopId) return;
+        const arr = liveCtbStopRoutesCache[s.stopId];
+        if (!Array.isArray(arr)) {
+          liveCtbStopRoutesCache[s.stopId] = [r];
+          changed = true;
+        } else if (!arr.includes(r)) {
+          arr.push(r);
+          changed = true;
+        }
+      });
+      if (changed) {
+        try {
+          const keys = Object.keys(liveCtbStopRoutesCache);
+          if (keys.length <= 800) storage.set('hk_ctb_stop_routes_v1', liveCtbStopRoutesCache);
+        } catch {}
+      }
+    }
+
+    async function fetchAllKmbStops() {
+      if (Array.isArray(liveKmbAllStops) && liveKmbAllStops.length > 0) return liveKmbAllStops;
+      if (kmbAllStopsPromise) return kmbAllStopsPromise;
+
+      kmbAllStopsPromise = (async () => {
+        const ctrl = new AbortController();
+        const tid = setTimeout(() => ctrl.abort(), 12000);
+        try {
+          const res = await fetch(`${KMB_API}/stop`, { signal: ctrl.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          const rows = Array.isArray(json?.data) ? json.data : [];
+          const parsed = [];
+          rows.forEach(d => {
+            const lat = Number(d?.lat);
+            const lng = Number(d?.long);
+            if (!d?.stop || !Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) return;
+            parsed.push({
+              stopId: String(d.stop),
+              name: d.name_tc || d.name_en || String(d.stop),
+              en: d.name_en || '',
+              lat,
+              lng
+            });
+          });
+          if (parsed.length > 0) {
+            liveKmbAllStops = parsed;
+            markApiConnected(true);
+          }
+          return liveKmbAllStops || [];
+        } catch {
+          return liveKmbAllStops || [];
+        } finally {
+          clearTimeout(tid);
+          kmbAllStopsPromise = null;
+        }
+      })();
+      return kmbAllStopsPromise;
+    }
+
+    function parseKmbStopEtaGroups(rows, generatedTs = '') {
+      const nowMs = Date.now();
+      const map = new Map();
+      (Array.isArray(rows) ? rows : []).forEach(it => {
+        const r = String(it?.route || '').trim().toUpperCase();
+        if (!r) return;
+        const dirCode = String(it.dir || 'O').toUpperCase();
+        const st = String(it.service_type || '1').trim();
+        const gKey = `${r}|${dirCode}|${st}`;
+        if (!map.has(gKey)) {
+          const cat = inferBusCategory(r, 'KMB');
+          map.set(gKey, {
+            route: r,
+            dir: dirCode === 'I' ? 1 : 0,
+            dirCode,
+            serviceType: st,
+            destTc: it.dest_tc || it.dest_en || '',
+            destEn: it.dest_en || '',
+            opGroup: 'KMB',
+            category: cat,
+            color: cat === 'XHT' ? '#C8102E' : '#E31D1A',
+            rawEtas: []
+          });
+        }
+        const entry = map.get(gKey);
+        if (!entry.destTc && (it.dest_tc || it.dest_en)) entry.destTc = it.dest_tc || it.dest_en;
+        const etaTs = it.eta ? Date.parse(it.eta) : null;
+        entry.rawEtas.push({
+          etaSeq: Number(it.eta_seq) || 99,
+          etaTs: isNaN(etaTs) ? null : etaTs,
+          clock: it.eta ? formatIsoToHKTime(it.eta, false) : '--:--',
+          remark: it.rmk_tc || (it.eta ? '九巴實時' : '暫無班次'),
+          dataTimestamp: it.data_timestamp || generatedTs || ''
+        });
+      });
+
+      const groups = [];
+      map.forEach(entry => {
+        entry.rawEtas.sort((a, b) => a.etaSeq - b.etaSeq);
+        const timed = entry.rawEtas.filter(x => x.etaTs && x.etaTs > nowMs - 60000).slice(0, 3);
+        const remarks = entry.rawEtas.filter(x => !x.etaTs && x.remark).slice(0, 1);
+        const etas = timed.length > 0 ? timed : remarks;
+        const nextTs = timed.length > 0 ? timed[0].etaTs : Infinity;
+        groups.push({
+          route: entry.route,
+          dir: entry.dir,
+          dirCode: entry.dirCode,
+          serviceType: entry.serviceType,
+          destTc: entry.destTc,
+          destEn: entry.destEn,
+          opGroup: entry.opGroup,
+          category: entry.category,
+          color: entry.color,
+          etas,
+          hasLiveEta: timed.length > 0,
+          nextTs
+        });
+      });
+
+      // Soonest arriving bus first; tie-break by route number
+      groups.sort((a, b) => {
+        if (a.hasLiveEta !== b.hasLiveEta) return a.hasLiveEta ? -1 : 1;
+        if (a.nextTs !== b.nextTs) return a.nextTs - b.nextTs;
+        const na = parseInt(a.route, 10);
+        const nb = parseInt(b.route, 10);
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+        return a.route.localeCompare(b.route);
+      });
+      return groups;
+    }
+
+    async function fetchNearbyStopEtas(stopItem, forceRefresh = false) {
+      if (!stopItem || !stopItem.stopId) return null;
+      const cacheKey = stopItem.key;
+      const existing = liveNearbyStopEtaCache[cacheKey];
+      if (!forceRefresh && existing && !existing.loading && existing.fetchedAt && (Date.now() - existing.fetchedAt < 18000)) {
+        return existing;
+      }
+
+      liveNearbyStopEtaCache[cacheKey] = {
+        routes: existing?.routes || [],
+        fetchedAt: existing?.fetchedAt || 0,
+        dataTimestamp: existing?.dataTimestamp || '',
+        loading: true,
+        error: null
+      };
+
+      try {
+        if (stopItem.opGroup === 'KMB') {
+          const res = await fetch(`${KMB_API}/stop-eta/${encodeURIComponent(stopItem.stopId)}`);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          const groups = parseKmbStopEtaGroups(json?.data || [], json?.generated_timestamp || '');
+          liveNearbyStopEtaCache[cacheKey] = {
+            routes: groups,
+            fetchedAt: Date.now(),
+            dataTimestamp: json?.generated_timestamp || '',
+            loading: false,
+            error: null
+          };
+          markApiConnected(true);
+        } else {
+          // Citybus official per-stop-per-route ETA for routes known to serve this stop
+          const routeList = (liveCtbStopRoutesCache[stopItem.stopId] || []).slice(0, 12);
+          const nowMs = Date.now();
+          const groups = [];
+          let latestTs = '';
+          await runBatched(routeList, 4, async (r) => {
+            try {
+              const res = await fetch(`${CTB_API}/eta/CTB/${encodeURIComponent(stopItem.stopId)}/${encodeURIComponent(r)}`);
+              if (!res.ok) return;
+              const json = await res.json();
+              const byDir = new Map();
+              (json?.data || []).forEach(it => {
+                const dirCode = String(it.dir || 'O').toUpperCase();
+                if (!byDir.has(dirCode)) {
+                  const cat = inferBusCategory(r, 'CTB');
+                  byDir.set(dirCode, {
+                    route: r,
+                    dir: dirCode === 'I' ? 1 : 0,
+                    dirCode,
+                    serviceType: '1',
+                    destTc: it.dest_tc || it.dest_en || '',
+                    destEn: it.dest_en || '',
+                    opGroup: 'CTB',
+                    category: cat,
+                    color: cat === 'AIR' ? '#007A87' : '#F5B800',
+                    rawEtas: []
+                  });
+                }
+                const g = byDir.get(dirCode);
+                if (it.data_timestamp) latestTs = it.data_timestamp;
+                const etaTs = it.eta ? Date.parse(it.eta) : null;
+                g.rawEtas.push({
+                  etaSeq: Number(it.eta_seq) || 99,
+                  etaTs: isNaN(etaTs) ? null : etaTs,
+                  clock: it.eta ? formatIsoToHKTime(it.eta, false) : '--:--',
+                  remark: it.rmk_tc || (it.eta ? '城巴實時' : '暫無班次'),
+                  dataTimestamp: it.data_timestamp || json?.generated_timestamp || ''
+                });
+              });
+              byDir.forEach(g => {
+                g.rawEtas.sort((a, b) => a.etaSeq - b.etaSeq);
+                const timed = g.rawEtas.filter(x => x.etaTs && x.etaTs > nowMs - 60000).slice(0, 3);
+                const remarks = g.rawEtas.filter(x => !x.etaTs && x.remark).slice(0, 1);
+                groups.push({
+                  route: g.route,
+                  dir: g.dir,
+                  dirCode: g.dirCode,
+                  serviceType: '1',
+                  destTc: g.destTc,
+                  destEn: g.destEn,
+                  opGroup: 'CTB',
+                  category: g.category,
+                  color: g.color,
+                  etas: timed.length > 0 ? timed : remarks,
+                  hasLiveEta: timed.length > 0,
+                  nextTs: timed.length > 0 ? timed[0].etaTs : Infinity
+                });
+              });
+            } catch {}
+          });
+          groups.sort((a, b) => {
+            if (a.hasLiveEta !== b.hasLiveEta) return a.hasLiveEta ? -1 : 1;
+            if (a.nextTs !== b.nextTs) return a.nextTs - b.nextTs;
+            const na = parseInt(a.route, 10);
+            const nb = parseInt(b.route, 10);
+            if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+            return a.route.localeCompare(b.route);
+          });
+          liveNearbyStopEtaCache[cacheKey] = {
+            routes: groups,
+            fetchedAt: Date.now(),
+            dataTimestamp: latestTs,
+            loading: false,
+            error: null
+          };
+          markApiConnected(true);
+        }
+      } catch (err) {
+        liveNearbyStopEtaCache[cacheKey].loading = false;
+        liveNearbyStopEtaCache[cacheKey].error = err?.message || '無法讀取此站實時班次';
+      }
+
+      if (state.activeTab === 'bus' && state.busViewMode === 'nearby') {
+        renderBusList();
+        if (state.nearbyGps.selectedStopKey === cacheKey) {
+          renderNearbyStopDetail();
+        }
+      }
+      return liveNearbyStopEtaCache[cacheKey];
+    }
+
+    function computeNearbyStopsList(lat, lng, radiusM = 500) {
+      const candidates = [];
+
+      // 1. All KMB/LWB stops (full official Hong Kong stop dataset)
+      if (Array.isArray(liveKmbAllStops)) {
+        liveKmbAllStops.forEach(s => {
+          const distM = haversineMeters(lat, lng, s.lat, s.lng);
+          if (distM <= Math.max(radiusM, 2500)) {
+            const info = parseBusStopNumberInfo(s, 'KMB');
+            candidates.push({
+              key: `KMB:${s.stopId}`,
+              opGroup: 'KMB',
+              stopId: s.stopId,
+              name: s.name,
+              cleanName: info.cleanName,
+              en: s.en,
+              cleanEn: info.cleanEn,
+              poleCode: info.poleCode,
+              lat: s.lat,
+              lng: s.lng,
+              distM: Math.round(distM),
+              walkMin: estimateWalkMinutes(distM)
+            });
+          }
+        });
+      }
+
+      // 2. Indexed official Citybus stops with WGS84 coords & known routes
+      Object.keys(liveCtbStopCache).forEach(stopId => {
+        const s = liveCtbStopCache[stopId];
+        if (!s || !Number.isFinite(s.lat) || !Number.isFinite(s.lng)) return;
+        const rts = liveCtbStopRoutesCache[stopId];
+        if (!Array.isArray(rts) || rts.length === 0) return;
+        const distM = haversineMeters(lat, lng, s.lat, s.lng);
+        if (distM <= Math.max(radiusM, 2500)) {
+          const info = parseBusStopNumberInfo({ name: s.name, en: s.en, stopId }, 'CTB');
+          candidates.push({
+            key: `CTB:${stopId}`,
+            opGroup: 'CTB',
+            stopId,
+            name: s.name,
+            cleanName: info.cleanName,
+            en: s.en || '',
+            cleanEn: info.cleanEn || '',
+            poleCode: info.poleCode || '',
+            lat: s.lat,
+            lng: s.lng,
+            distM: Math.round(distM),
+            walkMin: estimateWalkMinutes(distM)
+          });
+        }
+      });
+
+      candidates.sort((a, b) => a.distM - b.distM);
+
+      // Prefer stops within selected radiusM; gracefully expand if area is sparse
+      let within = candidates.filter(c => c.distM <= radiusM);
+      if (within.length === 0) within = candidates.filter(c => c.distM <= 1000);
+      if (within.length === 0) within = candidates.filter(c => c.distM <= 2500);
+      if (within.length === 0) within = candidates.slice(0, 8);
+      return within.slice(0, 16);
+    }
+
+    async function discoverNearbyCtbStops(lat, lng, radiusM) {
+      const geoBucket = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+      if (state.nearbyGps.ctbHydrating) return;
+      const existingCtb = state.nearbyGps.stops.filter(s => s.opGroup === 'CTB');
+      if (existingCtb.length >= 3 && nearbyCtbDiscoverKey === geoBucket) return;
+
+      state.nearbyGps.ctbHydrating = true;
+      nearbyCtbDiscoverKey = geoBucket;
+      try {
+        // Pick up to 6 official Citybus routes near the user's nearest MTR station / district
+        const nearestMtrs = findNearestMtrStations(lat, lng, 2);
+        const areaTokens = nearestMtrs.map(m => MTR_STATIONS[m.code]?.name).filter(Boolean);
+        const targetRoutes = [];
+        const addRt = (r) => {
+          const up = String(r || '').trim().toUpperCase();
+          if (up && !targetRoutes.includes(up) && targetRoutes.length < 6) targetRoutes.push(up);
+        };
+
+        // Match from full Citybus directory first if loaded
+        const ctbDir = state.busAllRoutes.CTB || {};
+        if (areaTokens.length > 0) {
+          Object.keys(ctbDir).forEach(r => {
+            const d = ctbDir[r];
+            if (areaTokens.some(tok => (d.orig || '').includes(tok) || (d.dest || '').includes(tok))) {
+              addRt(r);
+            }
+          });
+        }
+        // Fallback / supplement with major Citybus trunk corridors
+        const trunkCtb = lat < 22.305
+          ? ['15', '2X', '720', '788', '101', 'A11']
+          : ['A21', '930', '969', '101', '118', '796X'];
+        trunkCtb.forEach(addRt);
+
+        // Fetch official outbound stop lists & coords for those routes in polite batches
+        await runBatched(targetRoutes, 3, async (r) => {
+          try {
+            const rsRes = await fetch(`${CTB_API}/route-stop/CTB/${encodeURIComponent(r)}/outbound`);
+            if (!rsRes.ok) return;
+            const rsJson = await rsRes.json();
+            const rawStops = Array.isArray(rsJson?.data) ? rsJson.data : [];
+            if (rawStops.length === 0) return;
+            // Sample stop names/coords (cached in localStorage!)
+            const missingIds = rawStops.map(x => x.stop).filter(id => !liveCtbStopCache[id]).slice(0, 18);
+            if (missingIds.length > 0) {
+              await runBatched(missingIds, 6, (id) => fetchCtbStopName(id));
+              persistStopCacheSoon('hk_ctb_stop_names_v1', liveCtbStopCache);
+            }
+            recordCtbStopRouteMapping(r, rawStops.map(x => ({ stopId: x.stop })));
+          } catch {}
+        });
+
+        // Recompute nearby stops with newly indexed Citybus stops
+        if (state.nearbyGps.lat === lat && state.nearbyGps.lng === lng) {
+          const updated = computeNearbyStopsList(lat, lng, radiusM);
+          state.nearbyGps.stops = updated;
+          const visible = getFilteredNearbyStops();
+          if (!visible.some(s => s.key === state.nearbyGps.selectedStopKey) && visible[0]) {
+            state.nearbyGps.selectedStopKey = visible[0].key;
+          }
+          const sel = visible.find(s => s.key === state.nearbyGps.selectedStopKey);
+          if (sel && sel.opGroup === 'CTB') {
+            await fetchNearbyStopEtas(sel, false);
+          }
+          if (state.activeTab === 'bus' && state.busViewMode === 'nearby') {
+            renderBusList();
+            renderNearbyStopDetail();
+          }
+        }
+      } finally {
+        state.nearbyGps.ctbHydrating = false;
+      }
+    }
+
+    function getFilteredNearbyStops() {
+      const all = state.nearbyGps.stops || [];
+      if (state.busOpFilter === 'KMB') return all.filter(s => s.opGroup === 'KMB');
+      if (state.busOpFilter === 'CTB') return all.filter(s => s.opGroup === 'CTB');
+      return all;
+    }
+
+    function getFilteredRoutesForNearbyStop(stopKey) {
+      const cached = liveNearbyStopEtaCache[stopKey];
+      const allRoutes = cached?.routes || [];
+      if (state.busOpFilter === 'XHT' || state.busOpFilter === 'AIR') {
+        return allRoutes.filter(r => busMatchesOpFilter({ opGroup: r.opGroup, route: r.route, category: r.category }, state.busOpFilter));
+      }
+      return allRoutes;
+    }
+
+    async function loadNearbyBusStopsAt(lat, lng, label = '目前位置 (GPS)', accuracy = null) {
+      state.nearbyGps.lat = lat;
+      state.nearbyGps.lng = lng;
+      state.nearbyGps.label = label;
+      state.nearbyGps.accuracy = accuracy;
+      state.nearbyGps.error = '';
+
+      if (!isWithinHongKong(lat, lng)) {
+        state.nearbyGps.status = 'outside_hk';
+        state.nearbyGps.stops = [];
+        state.nearbyGps.selectedStopKey = null;
+        if (state.activeTab === 'bus') {
+          renderBusList();
+          if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+        }
+        return;
+      }
+
+      state.nearbyGps.status = 'loading';
+      if (state.activeTab === 'bus') {
+        renderBusList();
+        if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+      }
+
+      // Load full official KMB stop coordinates (cached in memory after first call)
+      await fetchAllKmbStops();
+      const stops = computeNearbyStopsList(lat, lng, state.nearbyGps.radiusM);
+      state.nearbyGps.stops = stops;
+      state.nearbyGps.status = 'ready';
+      state.nearbyGps.fetchedAt = Date.now();
+
+      const visible = getFilteredNearbyStops();
+      if (!visible.some(s => s.key === state.nearbyGps.selectedStopKey)) {
+        state.nearbyGps.selectedStopKey = visible[0]?.key || stops[0]?.key || null;
+      }
+
+      if (state.activeTab === 'bus') {
+        renderBusList();
+        if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+      }
+
+      // Fetch live routes & ETAs for selected stop FIRST, then top 6 nearby stops in polite batches
+      const selectedStop = stops.find(s => s.key === state.nearbyGps.selectedStopKey);
+      if (selectedStop) {
+        await fetchNearbyStopEtas(selectedStop, true);
+      }
+      const previewStops = visible.filter(s => s.key !== state.nearbyGps.selectedStopKey).slice(0, 6);
+      if (previewStops.length > 0) {
+        runBatched(previewStops, 3, (s) => fetchNearbyStopEtas(s, false));
+      }
+
+      // Also discover nearby Citybus stops politely when relevant (HK Island or CTB filter or sparse CTB cache)
+      if (state.busOpFilter === 'CTB' || lat < 22.305 || stops.filter(s => s.opGroup === 'CTB').length < 2) {
+        discoverNearbyCtbStops(lat, lng, state.nearbyGps.radiusM);
+      }
+    }
+
+    function locateNearbyBusStops(forceFresh = false) {
+      if (!navigator.geolocation) {
+        state.nearbyGps.status = 'error';
+        state.nearbyGps.error = '此瀏覽器不支援 GPS 定位功能';
+        if (state.activeTab === 'bus') {
+          renderBusList();
+          if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+        }
+        return;
+      }
+
+      state.nearbyGps.status = 'locating';
+      state.nearbyGps.error = '';
+      if (state.activeTab === 'bus') {
+        renderBusList();
+        if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const acc = Math.round(pos.coords.accuracy || 0);
+          loadNearbyBusStopsAt(lat, lng, '目前位置 (GPS)', acc > 0 ? acc : null);
+        },
+        (err) => {
+          state.nearbyGps.status = 'error';
+          if (err && err.code === 1) {
+            state.nearbyGps.error = '未獲得定位權限，請允許瀏覽器存取 GPS 位置，或選擇下方香港地區查看附近巴士站。';
+          } else if (err && err.code === 3) {
+            state.nearbyGps.error = 'GPS 定位逾時，請重試或選擇下方香港地區查看附近巴士站。';
+          } else {
+            state.nearbyGps.error = '暫時未能取得 GPS 位置，請重試或選擇下方香港地區查看附近巴士站。';
+          }
+          if (state.activeTab === 'bus') {
+            renderBusList();
+            if (state.busViewMode === 'nearby') renderNearbyStopDetail();
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: forceFresh ? 0 : 60000 }
+      );
     }
 
     // =========================================================================
@@ -3866,8 +4422,17 @@
           fetchAllBusRouteDirectories();
           fetchGmbAllRoutes();
           const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
-          if (state.activeTab === 'bus' && bus) {
-            ensureLiveBusRoute(bus, state.busDirection, true);
+          if (state.activeTab === 'bus') {
+            if (state.busViewMode === 'nearby') {
+              if (state.nearbyGps.status === 'idle') {
+                locateNearbyBusStops(false);
+              } else if (state.nearbyGps.status === 'ready') {
+                const sel = state.nearbyGps.stops.find(s => s.key === state.nearbyGps.selectedStopKey);
+                if (sel) fetchNearbyStopEtas(sel, true);
+              }
+            } else if (bus) {
+              ensureLiveBusRoute(bus, state.busDirection, true);
+            }
             pollSavedStopsLive();
           } else if (state.activeTab === 'gmb') {
             ensureLiveGmbSelection(true);
@@ -5737,6 +6302,7 @@
       // Jump to live bus stop ETA
       container.querySelectorAll('.btn-jump-bus').forEach(btn => {
         btn.addEventListener('click', () => {
+          state.busViewMode = 'route';
           state.selectedBusId = btn.dataset.busid;
           state.busDirection = Number(btn.dataset.dir);
           state.expandedBusStopId = btn.dataset.stopid;
@@ -6304,6 +6870,7 @@
             bus = res?.bus;
           }
           if (!bus) return;
+          state.busViewMode = 'route';
           state.selectedBusId = bus.id;
           state.busDirection = Number(card.dataset.dir);
           state.busStopFilter = '';
@@ -6330,14 +6897,17 @@
     function openOrCreateBusRoute(opGroup, route, meta = {}) {
       const bus = ensureBusEntryInRoutes(opGroup, route, meta);
       if (!bus) return null;
+      state.busViewMode = 'route';
       state.selectedBusId = bus.id;
-      state.busDirection = 0;
+      state.busDirection = meta.dir != null ? Number(meta.dir) : 0;
       state.busStopFilter = '';
       if (!busMatchesOpFilter(bus, state.busOpFilter)) {
         state.busOpFilter = 'ALL';
         syncBusOpFilterPills();
       }
-      state.expandedBusStopId = getActiveBusStops(bus, 0)[0]?.id || null;
+      const stops = getActiveBusStops(bus, state.busDirection);
+      const targetStop = meta.stopId ? stops.find(s => s.stopId === meta.stopId) : null;
+      state.expandedBusStopId = targetStop?.id || stops[0]?.id || null;
       renderBusList();
       renderBusDetail(false, true);
       openBusDetailMobile();
@@ -6365,6 +6935,7 @@
       try {
         const res = await fetchLiveAnyBusRoute(targetRoute, { preferredOperator: preferredOp });
         if (res && res.bus) {
+          state.busViewMode = 'route';
           state.selectedBusId = res.bus.id;
           state.busDirection = res.dir;
           state.busStopFilter = '';
@@ -6388,10 +6959,474 @@
       }
     }
 
+    function renderNearbyFallbackSpotsHtml() {
+      return `
+        <div class="space-y-1.5 pt-1">
+          <div class="text-[11px] text-[var(--muted-foreground)]">或點選香港地區查看附近巴士站：</div>
+          <div class="flex flex-wrap justify-center gap-1.5">
+            ${GPS_FALLBACK_SPOTS.map((sp, i) => `
+              <button type="button" data-gps-spot="${i}"
+                class="btn-gps-spot px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-medium text-[var(--foreground)] transition-colors">
+                ${escapeHtml(sp.label)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function bindNearbySpotQuickButtons(root) {
+      if (!root) return;
+      root.querySelectorAll('.btn-gps-spot').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const sp = GPS_FALLBACK_SPOTS[Number(btn.dataset.gpsSpot)];
+          if (!sp) return;
+          state.busViewMode = 'nearby';
+          loadNearbyBusStopsAt(sp.lat, sp.lng, `${sp.label}附近`, null);
+        });
+      });
+      root.querySelectorAll('.btn-gps-retry').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.busViewMode = 'nearby';
+          locateNearbyBusStops(true);
+        });
+      });
+    }
+
+    function renderNearbyStopsList() {
+      const list = document.getElementById('bus-route-list');
+      if (!list) return;
+      const g = state.nearbyGps;
+      const backBtn = document.getElementById('btn-bus-back');
+      if (backBtn) backBtn.textContent = '← 返回附近巴士站';
+
+      if (g.status === 'idle' || g.status === 'locating' || g.status === 'loading') {
+        const msg = g.status === 'loading'
+          ? `正在載入「${escapeHtml(g.label || '目前位置')}」附近官方巴士站及實時路線...`
+          : '正在透過 GPS 定位你附近的巴士站...';
+        list.innerHTML = `
+          <div class="p-6 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">📍 ${msg}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">請允許瀏覽器存取位置，系統會自動列出附近巴士站及可候車的實時巴士路線</div>
+            <div class="pt-1">
+              <button type="button" class="btn-gps-retry px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
+                📍 立即 GPS 定位
+              </button>
+            </div>
+            ${renderNearbyFallbackSpotsHtml()}
+          </div>
+        `;
+        bindNearbySpotQuickButtons(list);
+        return;
+      }
+
+      if (g.status === 'outside_hk' || g.status === 'error') {
+        const title = g.status === 'outside_hk'
+          ? '目前 GPS 位置不在香港範圍內'
+          : '未能取得 GPS 位置';
+        const detail = g.status === 'outside_hk'
+          ? '請點選下方香港地區查看附近巴士站，或在上方搜尋框輸入任何巴士路線號碼。'
+          : (g.error || '請允許位置權限後重試，或點選下方香港地區查看附近巴士站。');
+        list.innerHTML = `
+          <div class="p-6 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">📍 ${escapeHtml(title)}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(detail)}</div>
+            <div>
+              <button type="button" class="btn-gps-retry px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
+                ↻ 重新嘗試 GPS 定位
+              </button>
+            </div>
+            ${renderNearbyFallbackSpotsHtml()}
+          </div>
+        `;
+        bindNearbySpotQuickButtons(list);
+        return;
+      }
+
+      const visibleStops = getFilteredNearbyStops();
+      const radii = [300, 500, 1000];
+      const headerHtml = `
+        <div class="px-3.5 py-2.5 bg-[var(--content)] space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-semibold text-[var(--foreground)] truncate">
+              📍 ${escapeHtml(g.label || '目前位置')}・附近 <span class="tabular-nums">${visibleStops.length}</span> 個巴士站
+            </div>
+            <button type="button" class="btn-gps-retry text-[11px] font-semibold text-[var(--link)] hover:underline shrink-0">
+              ↻ 重新定位
+            </button>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+              <span class="text-[11px] text-[var(--muted-foreground)] mr-0.5">範圍：</span>
+              ${radii.map(rm => `
+                <button type="button" data-radius="${rm}"
+                  class="btn-nearby-radius px-2 py-0.5 rounded text-[11px] tabular-nums transition-colors ${g.radiusM === rm ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--accent)]'}">
+                  ${rm >= 1000 ? `${rm / 1000}km` : `${rm}m`}
+                </button>
+              `).join('')}
+            </div>
+            ${g.ctbHydrating ? '<span class="text-[11px] text-[var(--muted-foreground)]">同步附近城巴站...</span>' : ''}
+          </div>
+        </div>
+      `;
+
+      if (visibleStops.length === 0) {
+        list.innerHTML = headerHtml + `
+          <div class="p-6 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">
+              ${g.ctbHydrating ? '正在載入附近城巴巴士站...' : '此範圍內暫未找到符合篩選條件的巴士站'}
+            </div>
+            ${!g.ctbHydrating ? `
+              <div class="flex flex-wrap justify-center gap-2">
+                ${state.busOpFilter !== 'ALL' ? `
+                  <button type="button" id="btn-nearby-show-all-ops" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                    顯示全部公司附近車站
+                  </button>
+                ` : ''}
+                ${g.radiusM < 1000 ? `
+                  <button type="button" data-radius="1000" class="btn-nearby-radius px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-xs font-semibold text-[var(--foreground)]">
+                    擴大範圍至 1km
+                  </button>
+                ` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        bindNearbySpotQuickButtons(list);
+        bindNearbyListControls(list);
+        return;
+      }
+
+      const rowsHtml = visibleStops.map(stop => {
+        const isActive = state.busViewMode === 'nearby' && g.selectedStopKey === stop.key;
+        const stopInfo = parseBusStopNumberInfo(stop, stop.opGroup);
+        const etaCache = liveNearbyStopEtaCache[stop.key];
+        const routes = getFilteredRoutesForNearbyStop(stop.key);
+        const opBg = stop.opGroup === 'CTB' ? '#F5B800' : '#E31D1A';
+        const opFg = stop.opGroup === 'CTB' ? '#111111' : '#FFFFFF';
+
+        let routeChipsHtml = '';
+        if (!etaCache || (etaCache.loading && routes.length === 0)) {
+          routeChipsHtml = `<span class="text-[11px] text-[var(--muted-foreground)]">正在查詢此站可候車巴士...</span>`;
+        } else if (routes.length === 0) {
+          routeChipsHtml = `<span class="text-[11px] text-[var(--muted-foreground)]">${state.busOpFilter === 'XHT' || state.busOpFilter === 'AIR' ? '暫無符合篩選的班次' : '現時暫無實時班次（點擊查看詳情）'}</span>`;
+        } else {
+          const shown = routes.slice(0, 6);
+          const extra = routes.length - shown.length;
+          routeChipsHtml = shown.map(r => {
+            const firstEta = r.etas?.[0];
+            const etaText = (firstEta && firstEta.etaTs)
+              ? formatEtaCountdown(firstEta.etaTs, 'compact').replace(' 分鐘', '分')
+              : '';
+            const chipFg = r.color === '#F5B800' ? '#111111' : '#FFFFFF';
+            return `
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold tabular-nums border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)]">
+                <span class="px-1 rounded text-[10px] font-bold" style="background:${r.color};color:${chipFg}">${escapeHtml(r.route)}</span>
+                ${firstEta?.etaTs ? `<span class="font-mono text-[10px] text-[var(--primary)]" data-eta-ts="${firstEta.etaTs}" data-eta-fmt="compact">${escapeHtml(etaText)}</span>` : ''}
+              </span>
+            `;
+          }).join('') + (extra > 0 ? `<span class="text-[11px] text-[var(--muted-foreground)] font-medium">+${extra}線</span>` : '');
+        }
+
+        return `
+          <button type="button" data-nearby-key="${escapeHtml(stop.key)}"
+            class="nearby-stop-item w-full px-3.5 py-3 text-left transition-colors space-y-2 ${isActive ? 'bg-[var(--accent)]' : 'hover:bg-[var(--content)]'}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0" style="background:${opBg};color:${opFg}">${stop.opGroup === 'CTB' ? '城巴' : '九巴'}</span>
+                  <span class="text-sm font-semibold text-[var(--foreground)] truncate">${escapeHtml(stop.cleanName)}</span>
+                  ${renderBusStopCodeBadge(stopInfo, 'xs')}
+                </div>
+                ${stop.cleanEn ? `<div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${escapeHtml(stop.cleanEn)}</div>` : ''}
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-xs font-semibold tabular-nums text-[var(--primary)]">${formatDistanceText(stop.distM)}</div>
+                <div class="text-[11px] text-[var(--muted-foreground)] tabular-nums">步行 ${stop.walkMin} 分</div>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${routeChipsHtml}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      list.innerHTML = headerHtml + rowsHtml;
+      bindNearbySpotQuickButtons(list);
+      bindNearbyListControls(list);
+
+      list.querySelectorAll('.nearby-stop-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.nearbyKey;
+          state.busViewMode = 'nearby';
+          state.nearbyGps.selectedStopKey = key;
+          const stopObj = state.nearbyGps.stops.find(s => s.key === key);
+          renderNearbyStopsList();
+          renderNearbyStopDetail();
+          openBusDetailMobile();
+          if (stopObj) fetchNearbyStopEtas(stopObj, false);
+        });
+      });
+    }
+
+    function bindNearbyListControls(root) {
+      if (!root) return;
+      root.querySelectorAll('.btn-nearby-radius').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rm = Number(btn.dataset.radius) || 500;
+          state.nearbyGps.radiusM = rm;
+          if (state.nearbyGps.lat != null && state.nearbyGps.lng != null) {
+            loadNearbyBusStopsAt(state.nearbyGps.lat, state.nearbyGps.lng, state.nearbyGps.label, state.nearbyGps.accuracy);
+          }
+        });
+      });
+      const showAllBtn = root.querySelector('#btn-nearby-show-all-ops');
+      if (showAllBtn) {
+        showAllBtn.addEventListener('click', () => {
+          state.busOpFilter = 'ALL';
+          syncBusOpFilterPills();
+          const vis = getFilteredNearbyStops();
+          if (vis[0]) state.nearbyGps.selectedStopKey = vis[0].key;
+          renderBusList();
+          renderNearbyStopDetail();
+        });
+      }
+    }
+
+    function renderNearbyStopDetail() {
+      const container = document.getElementById('bus-detail-content');
+      if (!container) return;
+      const g = state.nearbyGps;
+
+      if (g.status === 'idle' || g.status === 'locating' || g.status === 'loading') {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-base font-bold text-[var(--foreground)]">📍 ${g.status === 'loading' ? '正在載入附近巴士站及實時到站...' : '正在 GPS 定位你的位置...'}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">定位完成後會即時顯示最近巴士站有哪些巴士路線可候車及官方實時倒數</div>
+            <div>
+              <button type="button" class="btn-gps-retry px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
+                📍 立即 GPS 定位
+              </button>
+            </div>
+            ${renderNearbyFallbackSpotsHtml()}
+          </div>
+        `;
+        bindNearbySpotQuickButtons(container);
+        return;
+      }
+
+      if (g.status === 'outside_hk' || g.status === 'error') {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-base font-bold text-[var(--foreground)]">📍 ${g.status === 'outside_hk' ? 'GPS 位置不在香港範圍內' : '未能取得 GPS 位置'}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${escapeHtml(g.error || '請選擇以下香港地區查看附近巴士站，或於左側搜尋任何巴士路線號碼。')}</div>
+            <div>
+              <button type="button" class="btn-gps-retry px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">
+                ↻ 重新嘗試 GPS 定位
+              </button>
+            </div>
+            ${renderNearbyFallbackSpotsHtml()}
+          </div>
+        `;
+        bindNearbySpotQuickButtons(container);
+        return;
+      }
+
+      const visibleStops = getFilteredNearbyStops();
+      let stop = visibleStops.find(s => s.key === g.selectedStopKey) || visibleStops[0] || null;
+      if (!stop) {
+        container.innerHTML = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">${g.ctbHydrating ? '正在搜尋附近城巴巴士站...' : '請從左側選擇一個附近巴士站'}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">亦可於上方搜尋框直接輸入路線號碼查詢</div>
+          </div>
+        `;
+        return;
+      }
+
+      g.selectedStopKey = stop.key;
+      const stopInfo = parseBusStopNumberInfo(stop, stop.opGroup);
+      const etaCache = liveNearbyStopEtaCache[stop.key];
+      if (!etaCache) {
+        fetchNearbyStopEtas(stop, false);
+      }
+
+      const allRoutes = etaCache?.routes || [];
+      const routes = getFilteredRoutesForNearbyStop(stop.key);
+      const isLoading = !etaCache || (etaCache.loading && allRoutes.length === 0);
+      const dataTsClock = etaCache?.dataTimestamp ? formatIsoToHKTime(etaCache.dataTimestamp, true) : '';
+      const nextPollIn = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
+      const opBg = stop.opGroup === 'CTB' ? '#F5B800' : '#E31D1A';
+      const opFg = stop.opGroup === 'CTB' ? '#111111' : '#FFFFFF';
+
+      let bodyHtml = '';
+      if (isLoading) {
+        bodyHtml = `
+          <div class="p-8 text-center space-y-2">
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在向 ${stop.opGroup === 'CTB' ? '城巴官方 API' : 'data.etabus.gov.hk'} 查詢「${escapeHtml(stop.cleanName)}」所有可候車巴士...</div>
+            <div class="text-xs text-[var(--muted-foreground)]">只顯示官方實時數據，絕不使用假時間</div>
+          </div>
+        `;
+      } else if (etaCache?.error && allRoutes.length === 0) {
+        bodyHtml = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(etaCache.error)}</div>
+            <button type="button" id="btn-nearby-refresh-board" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+              ↻ 重試查詢此站班次
+            </button>
+          </div>
+        `;
+      } else if (routes.length === 0) {
+        bodyHtml = `
+          <div class="p-8 text-center space-y-3">
+            <div class="text-sm font-semibold text-[var(--foreground)]">
+              ${allRoutes.length > 0 ? '此站暫無符合目前篩選條件的班次' : '此站現時暫無實時班次資料（可能非服務時段）'}
+            </div>
+            ${allRoutes.length > 0 ? `
+              <button type="button" id="btn-nearby-clear-op-filter" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
+                顯示此站全部 ${allRoutes.length} 條路線
+              </button>
+            ` : ''}
+          </div>
+        `;
+      } else {
+        bodyHtml = `
+          <div class="space-y-2.5">
+            ${routes.map(r => {
+              const badgeFg = r.color === '#F5B800' ? '#111111' : '#FFFFFF';
+              const timedEtas = (r.etas || []).filter(e => e.etaTs);
+              const firstRemark = r.etas?.[0]?.remark || '暫無班次';
+              const etaChips = timedEtas.length > 0
+                ? timedEtas.map((e, idx) => `
+                    <span class="px-2 py-1 rounded-md font-mono text-xs tabular-nums ${idx === 0 ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-bold' : 'bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)] font-semibold'}">
+                      <span data-eta-ts="${e.etaTs}" data-eta-fmt="${idx === 0 ? 'full' : 'compact'}">${formatEtaCountdown(e.etaTs, idx === 0 ? 'full' : 'compact')}</span>
+                      <span class="opacity-80 text-[11px] ml-1">${e.clock}</span>
+                    </span>
+                  `).join('')
+                : `<span class="px-2 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">${escapeHtml(firstRemark)}</span>`;
+
+              return `
+                <div class="p-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] hover:border-[var(--primary)] transition-colors space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-14 py-1 rounded-md text-center font-bold text-sm tabular-nums shrink-0" style="background:${r.color};color:${badgeFg}">
+                        ${escapeHtml(r.route)}
+                      </div>
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-[var(--foreground)] truncate">往 ${escapeHtml(r.destTc || '終點')}</div>
+                        <div class="text-xs text-[var(--muted-foreground)]">${r.opGroup === 'CTB' ? '城巴' : '九巴／龍運'}・${r.dir === 0 ? '去程' : '回程'}</div>
+                      </div>
+                    </div>
+                    <button type="button" data-open-op="${r.opGroup}" data-open-route="${escapeHtml(r.route)}"
+                      data-open-dir="${r.dir}" data-open-st="${escapeHtml(r.serviceType || '1')}" data-open-stopid="${escapeHtml(stop.stopId)}"
+                      class="btn-nearby-open-route px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)] shrink-0">
+                      全線車站 ›
+                    </button>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${etaChips}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="p-4 border-b border-[var(--card-border)] space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-xs font-bold shrink-0" style="background:${opBg};color:${opFg}">${stop.opGroup === 'CTB' ? '城巴站' : '九巴／龍運站'}</span>
+                <h3 class="text-base sm:text-lg font-bold text-[var(--foreground)] truncate">${escapeHtml(stop.cleanName)}</h3>
+                ${renderBusStopCodeBadge(stopInfo, 'sm')}
+                ${stopInfo.poleCode ? `
+                  <button type="button" data-copy-code="${escapeHtml(stopInfo.poleCode)}"
+                    class="btn-copy-stop-code px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)] shrink-0">
+                    複製站柱編號
+                  </button>
+                ` : ''}
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                ${stop.cleanEn ? `${escapeHtml(stop.cleanEn)}・` : ''}距離約 <strong class="text-[var(--foreground)] tabular-nums">${formatDistanceText(stop.distM)}</strong>（步行約 ${stop.walkMin} 分鐘）
+              </div>
+            </div>
+
+            <button id="btn-nearby-refresh-board" type="button"
+              class="px-2.5 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">
+              ↻ 更新班次
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${!isLoading && !etaCache?.error ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-2 h-2 rounded-full shrink-0 ${!isLoading && !etaCache?.error ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
+              <span class="font-semibold text-[var(--foreground)] truncate">
+                此站可候車巴士（${routes.length} 條路線）${stop.opGroup === 'CTB' ? '・rt.data.gov.hk 官方實時' : '・data.etabus.gov.hk 官方實時'}
+              </span>
+              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・${dataTsClock}</span>` : ''}
+            </div>
+            <span id="bus-poll-countdown" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
+          </div>
+        </div>
+
+        <div class="p-4 max-h-[560px] overflow-y-auto">
+          ${bodyHtml}
+        </div>
+      `;
+
+      container.querySelector('#btn-nearby-refresh-board')?.addEventListener('click', async () => {
+        const b = container.querySelector('#btn-nearby-refresh-board');
+        if (b) b.textContent = '更新中...';
+        state.lastRefreshSec = 0;
+        await fetchNearbyStopEtas(stop, true);
+      });
+
+      container.querySelector('#btn-nearby-clear-op-filter')?.addEventListener('click', () => {
+        state.busOpFilter = 'ALL';
+        syncBusOpFilterPills();
+        renderBusList();
+        renderNearbyStopDetail();
+      });
+
+      container.querySelectorAll('.btn-copy-stop-code').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const ok = await copyTextToClipboard(btn.dataset.copyCode);
+          if (ok) {
+            const prev = btn.textContent;
+            btn.textContent = '已複製 ✓';
+            btn.disabled = true;
+            setTimeout(() => { btn.textContent = prev; btn.disabled = false; }, 1500);
+          }
+        });
+      });
+
+      container.querySelectorAll('.btn-nearby-open-route').forEach(btn => {
+        btn.addEventListener('click', () => {
+          openOrCreateBusRoute(btn.dataset.openOp, btn.dataset.openRoute, {
+            dir: Number(btn.dataset.openDir) || 0,
+            serviceType: btn.dataset.openSt || '1',
+            stopId: btn.dataset.openStopid || ''
+          });
+        });
+      });
+    }
+
     function renderBusList() {
       const list = document.getElementById('bus-route-list');
       if (!list) return;
       const parsed = parseBusSearchQuery(state.busSearchQuery);
+
+      // Default view when search box is empty: show GPS Nearby Bus Stops instead of default bus routes!
+      if (!parsed.raw) {
+        renderNearbyStopsList();
+        return;
+      }
+
+      const backBtn = document.getElementById('btn-bus-back');
+      if (backBtn) backBtn.textContent = '← 返回巴士路線列表';
       const q = parsed.textQuery;
       const qUpper = q.toUpperCase();
       const effectiveOpFilter = parsed.opHint || state.busOpFilter;
@@ -6619,6 +7654,7 @@
         btn.addEventListener('click', () => {
           const existing = BUS_ROUTES.find(b => b.id === btn.dataset.busid);
           if (existing) {
+            state.busViewMode = 'route';
             state.selectedBusId = existing.id;
             state.busDirection = 0;
             state.busStopFilter = '';
@@ -6646,6 +7682,10 @@
     }
 
     function renderBusDetail(fromLiveFetch = false, resetScroll = false) {
+      if (state.busViewMode === 'nearby') {
+        renderNearbyStopDetail();
+        return;
+      }
       const container = document.getElementById('bus-detail-content');
       const prevScrollEl = document.getElementById('bus-stops-scroll');
       const savedScrollTop = (!resetScroll && prevScrollEl) ? prevScrollEl.scrollTop : 0;
@@ -6879,6 +7919,14 @@
 
       container.innerHTML = `
         <div class="p-4 border-b border-[var(--card-border)] space-y-3">
+          ${state.nearbyGps.stops.length > 0 ? `
+            <div>
+              <button id="btn-bus-back-nearby" type="button"
+                class="text-xs font-semibold text-[var(--link)] hover:underline inline-flex items-center gap-1">
+                ← 返回附近巴士站（${escapeHtml(state.nearbyGps.label || 'GPS')}）
+              </button>
+            </div>
+          ` : ''}
           <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div class="px-3 py-1.5 rounded-lg font-bold text-lg tabular-nums shrink-0" style="background:${bus.color};color:${textColor}">
@@ -6993,6 +8041,17 @@
           renderBusDetail(false, true);
         });
       }
+
+      document.getElementById('btn-bus-back-nearby')?.addEventListener('click', () => {
+        state.busViewMode = 'nearby';
+        state.busSearchQuery = '';
+        const busSearch = document.getElementById('bus-search');
+        const busClear = document.getElementById('bus-search-clear');
+        if (busSearch) busSearch.value = '';
+        if (busClear) busClear.classList.add('hidden');
+        renderBusList();
+        renderNearbyStopDetail();
+      });
 
       document.getElementById('btn-bus-refresh')?.addEventListener('click', async () => {
         const btn = document.getElementById('btn-bus-refresh');
@@ -8159,6 +9218,7 @@
         btn.addEventListener('click', () => {
           const bus = BUS_ROUTES.find(b => b.id === btn.dataset.busid);
           if (!bus) return;
+          state.busViewMode = 'route';
           state.selectedBusId = bus.id;
           state.busDirection = 0;
           const matchingStop = bus.stops.find(s => s.mtr.includes(code)) || bus.stops[0];
@@ -8879,6 +9939,7 @@
               bus = res?.bus;
             }
             if (bus) {
+              state.busViewMode = 'route';
               state.selectedBusId = bus.id;
               state.busDirection = Number(btn.dataset.dir) || 0;
               state.busStopFilter = '';
@@ -8905,9 +9966,10 @@
     }
 
     function launchFromHome(mode) {
-      if (mode === 'kmb' || mode === 'ctb' || mode === 'xht' || mode === 'air' || mode === 'bus') {
-        const opMap = { kmb: 'KMB', ctb: 'CTB', xht: 'XHT', air: 'AIR', bus: 'ALL' };
+      if (mode === 'nearby' || mode === 'kmb' || mode === 'ctb' || mode === 'xht' || mode === 'air' || mode === 'bus') {
+        const opMap = { nearby: 'ALL', kmb: 'KMB', ctb: 'CTB', xht: 'XHT', air: 'AIR', bus: 'ALL' };
         const opFilter = opMap[mode] || 'ALL';
+        state.busViewMode = 'nearby';
         state.busOpFilter = opFilter;
         state.busSearchQuery = '';
         state.busStopFilter = '';
@@ -8917,7 +9979,7 @@
         if (busClear) busClear.classList.add('hidden');
         syncBusOpFilterPills();
 
-        // Pick a route matching the selected company/category if current selection does not match
+        // Keep fallback selectedBusId aligned with operator in case user switches to route view later
         const curBus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
         if (!curBus || !busMatchesOpFilter(curBus, opFilter)) {
           const matchBus = BUS_ROUTES.find(b => busMatchesOpFilter(b, opFilter));
@@ -8927,7 +9989,7 @@
             state.expandedBusStopId = getActiveBusStops(matchBus, 0)[0]?.id || null;
           }
         }
-        // On mobile, show the bus route list first so user picks/searches cleanly
+        // On mobile, show the nearby bus stops list first
         if (window.innerWidth < 1024) {
           document.getElementById('bus-list-pane')?.classList.remove('hidden');
           document.getElementById('bus-mobile-back')?.classList.add('hidden');
@@ -9018,8 +10080,23 @@
       } else if (targetTab === 'bus') {
         if (!state.busAllRoutes.loadedKmb || !state.busAllRoutes.loadedCtb) fetchAllBusRouteDirectories();
         renderSavedStops();
-        renderBusList();
-        renderBusDetail();
+        if (state.busViewMode === 'nearby' && state.nearbyGps.status === 'idle') {
+          locateNearbyBusStops(false);
+        } else {
+          if (state.busViewMode === 'nearby' && state.nearbyGps.status === 'ready') {
+            const vis = getFilteredNearbyStops();
+            if (!vis.some(s => s.key === state.nearbyGps.selectedStopKey) && vis[0]) {
+              state.nearbyGps.selectedStopKey = vis[0].key;
+            }
+            if (state.busOpFilter === 'CTB' && state.nearbyGps.lat != null) {
+              discoverNearbyCtbStops(state.nearbyGps.lat, state.nearbyGps.lng, state.nearbyGps.radiusM);
+            }
+            const sel = vis.find(s => s.key === state.nearbyGps.selectedStopKey);
+            if (sel) fetchNearbyStopEtas(sel, false);
+          }
+          renderBusList();
+          renderBusDetail();
+        }
         pollSavedStopsLive();
       } else if (targetTab === 'gmb') {
         if (!state.gmbAllRoutes.loaded) fetchGmbAllRoutes();
@@ -9080,9 +10157,19 @@
           renderHomeLauncher();
         }
       } else if (state.activeTab === 'bus') {
-        const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
-        if (bus) {
-          await ensureLiveBusRoute(bus, state.busDirection, true);
+        if (state.busViewMode === 'nearby') {
+          if (state.nearbyGps.status === 'ready') {
+            const vis = getFilteredNearbyStops();
+            const sel = vis.find(s => s.key === state.nearbyGps.selectedStopKey) || vis[0];
+            if (sel) await fetchNearbyStopEtas(sel, true);
+            const others = vis.filter(s => s.key !== sel?.key).slice(0, 3);
+            if (others.length > 0) await runBatched(others, 3, (s) => fetchNearbyStopEtas(s, true));
+          }
+        } else {
+          const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
+          if (bus) {
+            await ensureLiveBusRoute(bus, state.busDirection, true);
+          }
         }
         await pollSavedStopsLive();
       } else if (state.activeTab === 'gmb') {
@@ -9284,10 +10371,11 @@
         });
       });
 
-      // Bus search & filters + direct data.etabus.gov.hk lookup
+      // Bus search & filters + GPS nearby stops + direct KMB/CTB lookup
       const busSearch = document.getElementById('bus-search');
       const busClear = document.getElementById('bus-search-clear');
       const busLookupBtn = document.getElementById('btn-bus-live-lookup');
+      const busGpsBtn = document.getElementById('btn-bus-gps-nearby');
       busSearch.addEventListener('input', () => {
         state.busSearchQuery = busSearch.value;
         busClear.classList.toggle('hidden', !state.busSearchQuery);
@@ -9300,18 +10388,45 @@
         }
       });
       busLookupBtn.addEventListener('click', () => handleLiveBusRouteSearch(busSearch.value));
+      busGpsBtn?.addEventListener('click', () => {
+        busSearch.value = '';
+        state.busSearchQuery = '';
+        busClear.classList.add('hidden');
+        state.busViewMode = 'nearby';
+        if (window.innerWidth < 1024) {
+          document.getElementById('bus-list-pane')?.classList.remove('hidden');
+          document.getElementById('bus-mobile-back')?.classList.add('hidden');
+        }
+        locateNearbyBusStops(true);
+      });
       busClear.addEventListener('click', () => {
         busSearch.value = '';
         state.busSearchQuery = '';
         busClear.classList.add('hidden');
+        state.busViewMode = 'nearby';
         renderBusList();
+        renderNearbyStopDetail();
       });
 
       document.querySelectorAll('.op-filter-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.busOpFilter = btn.dataset.op;
           syncBusOpFilterPills();
-          renderBusList();
+          if (state.busViewMode === 'nearby' && !state.busSearchQuery.trim()) {
+            const vis = getFilteredNearbyStops();
+            if (!vis.some(s => s.key === state.nearbyGps.selectedStopKey)) {
+              state.nearbyGps.selectedStopKey = vis[0]?.key || null;
+            }
+            if (state.busOpFilter === 'CTB' && state.nearbyGps.lat != null) {
+              discoverNearbyCtbStops(state.nearbyGps.lat, state.nearbyGps.lng, state.nearbyGps.radiusM);
+            }
+            const sel = vis.find(s => s.key === state.nearbyGps.selectedStopKey);
+            if (sel) fetchNearbyStopEtas(sel, false);
+            renderBusList();
+            renderNearbyStopDetail();
+          } else {
+            renderBusList();
+          }
         });
       });
 
