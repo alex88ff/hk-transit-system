@@ -688,7 +688,7 @@
           <div class="p-3.5 border-b border-[var(--card-border)] space-y-3">
             <div class="flex items-center gap-2">
               <div class="relative flex-1 min-w-0">
-                <input id="bus-search" type="text" placeholder="輸入路線、公司+號碼、站名或站號（如 15、城巴 6、九巴 2X、KT622）"
+                <input id="bus-search" type="text" placeholder="輸入路線、公司+號碼、站名或站柱編號（如 15、城巴 6、九巴 2X、KT622）"
                   class="w-full pl-9 pr-8 py-2 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
                 <svg class="w-4 h-4 text-[var(--muted-foreground)] absolute left-3 top-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                 <button id="bus-search-clear" type="button" class="hidden absolute right-2.5 top-2 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5">✕</button>
@@ -2525,8 +2525,8 @@
       let cleanName = rawName;
       let cleanEn = rawEn;
 
-      const tcPoleRe = /\s*[（(]([A-Z]{2}\d{3}[A-Z]?|[A-Z]\d{1,2})[）)]\s*$/;
-      const enPoleRe = /\s*[（(]([A-Z]{2}\d{3}[A-Z]?)[）)]\s*$/;
+      const tcPoleRe = /\s*[（(]([A-Z]{2}\d{2,4}[A-Z]?|[A-Z]\d{1,2})[）)]\s*$/;
+      const enPoleRe = /\s*[（(]([A-Z]{2}\d{2,4}[A-Z]?|[A-Z]\d{1,2})[）)]\s*$/;
 
       const tcMatch = rawName.match(tcPoleRe);
       if (tcMatch) {
@@ -2545,33 +2545,11 @@
       }
 
       const isCtbSixDigit = /^\d{6}$/.test(officialId);
-      let badgeKind = '';
-      let badgeCode = '';
-      let badgeText = '';
-      let badgeTitle = '';
-      let copyCode = '';
-
-      if (poleCode) {
-        badgeKind = 'pole';
-        badgeCode = poleCode;
-        badgeText = poleCode;
-        copyCode = poleCode;
-        badgeTitle = officialId
-          ? `九巴站柱／月台編號 ${poleCode}（官方車站代碼：${officialId}）`
-          : `九巴站柱／月台編號 ${poleCode}`;
-      } else if (isCtbSixDigit) {
-        badgeKind = 'ctb';
-        badgeCode = officialId;
-        badgeText = '#' + officialId;
-        copyCode = officialId;
-        badgeTitle = `城巴官方巴士站編號：${officialId}`;
-      } else if (officialId) {
-        badgeKind = 'kmb-id';
-        badgeCode = officialId.length > 8 ? officialId.slice(0, 6) : officialId;
-        badgeText = '#' + badgeCode;
-        copyCode = officialId;
-        badgeTitle = `九巴官方車站代碼：${officialId}`;
-      }
+      const badgeKind = poleCode ? 'pole' : '';
+      const badgeCode = poleCode;
+      const badgeText = poleCode;
+      const badgeTitle = poleCode ? `九巴站柱編號 ${poleCode}` : '';
+      const copyCode = poleCode;
 
       return {
         rawName,
@@ -2591,10 +2569,8 @@
     }
 
     function renderBusStopCodeBadge(info, size = 'sm') {
-      if (!info || !info.badgeCode) return '';
-      const colorCls = (info.badgeKind === 'pole' || info.badgeKind === 'ctb')
-        ? 'bg-[var(--secondary)] text-[var(--secondary-foreground)] border-[var(--border)]'
-        : 'bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--border)]';
+      if (!info || !info.poleCode) return '';
+      const colorCls = 'bg-[var(--secondary)] text-[var(--secondary-foreground)] border-[var(--border)]';
       const sizeCls = size === 'xs'
         ? 'px-1 py-0.5 text-[10px] leading-none'
         : 'px-1.5 py-0.5 text-[11px] leading-tight';
@@ -6064,10 +6040,10 @@
                 </div>
                 <div class="text-xs text-[var(--muted-foreground)] flex flex-wrap items-center gap-x-4 gap-y-1.5">
                   <span class="inline-flex flex-wrap items-center gap-1">
-                    上車站：${boardInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${boardInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(boardInfo.cleanName)}</strong>${renderBusStopCodeBadge(boardInfo, 'xs')}${opt.walkStartMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkStartMin}分）</span>` : ''}
+                    上車站：<strong class="text-[var(--foreground)]">${escapeHtml(boardInfo.cleanName)}</strong>${renderBusStopCodeBadge(boardInfo, 'xs')}${opt.walkStartMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkStartMin}分）</span>` : ''}
                   </span>
                   <span class="inline-flex flex-wrap items-center gap-1">
-                    落車站：${alightInfo.seq ? `<span class="px-1 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] text-[10px] leading-none font-mono font-semibold tabular-nums text-[var(--foreground)]">第${alightInfo.seq}站</span>` : ''}<strong class="text-[var(--foreground)]">${escapeHtml(alightInfo.cleanName)}</strong>${renderBusStopCodeBadge(alightInfo, 'xs')}${opt.walkEndMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkEndMin}分）</span>` : ''}
+                    落車站：<strong class="text-[var(--foreground)]">${escapeHtml(alightInfo.cleanName)}</strong>${renderBusStopCodeBadge(alightInfo, 'xs')}${opt.walkEndMin ? `<span class="text-[11px] text-[var(--muted-foreground)]">（步行約${opt.walkEndMin}分）</span>` : ''}
                   </span>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -6101,7 +6077,6 @@
                 const sInfo = parseBusStopNumberInfo(s, opt.bus.operator);
                 return `
                 <span class="px-2 py-1 rounded inline-flex items-center gap-1 ${idx === 0 || idx === opt.segmentStops.length - 1 ? 'bg-[var(--card)] border border-[var(--primary)] font-semibold text-[var(--foreground)]' : 'bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]'}">
-                  <span class="font-mono tabular-nums">${sInfo.seq || (idx + 1)}.</span>
                   <span>${escapeHtml(sInfo.cleanName)}</span>
                   ${renderBusStopCodeBadge(sInfo, 'xs')}
                 </span>
@@ -6305,7 +6280,7 @@
                 ${renderBusStopCodeBadge(stopInfo, 'xs')}
                 ${liveSaved?.status === 'live' ? '<span class="w-1.5 h-1.5 rounded-full bg-[var(--success)] eta-live-dot shrink-0" title="官方實時"></span>' : ''}
               </div>
-              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${savedOpName}・${item.seq ? `第 ${item.seq} 站・` : ''}往 ${escapeHtml(item.destName)}</div>
+              <div class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">${savedOpName}・往 ${escapeHtml(item.destName)}</div>
             </div>
             <div class="text-right shrink-0 flex items-center gap-2">
               <div>
@@ -6710,14 +6685,10 @@
       }));
 
       const visibleStops = filterQuery
-        ? mappedStops.filter(({ stop, origIdx, stopInfo }) => {
-            const seqStr = String(stop.seq || origIdx + 1);
+        ? mappedStops.filter(({ stop, stopInfo }) => {
             return (
-              seqStr === filterQuery ||
-              seqStr.includes(filterQuery) ||
               (stop.name || '').toLowerCase().includes(filterQuery) ||
               (stop.en || '').toLowerCase().includes(filterQuery) ||
-              (stop.stopId || '').toLowerCase().includes(filterQuery) ||
               (stopInfo.poleCode || '').toLowerCase().includes(filterQuery)
             );
           })
@@ -6744,7 +6715,7 @@
         stopsBodyHtml = `
           <div class="p-8 text-center space-y-3">
             <div class="text-sm font-semibold text-[var(--foreground)]">找不到符合「${escapeHtml(state.busStopFilter)}」的車站</div>
-            <div class="text-xs text-[var(--muted-foreground)]">可輸入站名、站序（例如 6）、九巴站柱編號（例如 KT622）或城巴 6 位數站號（例如 001313）</div>
+            <div class="text-xs text-[var(--muted-foreground)]">可輸入站名或九巴站柱編號（例如 KT622）</div>
             <button id="btn-clear-bus-stop-filter" type="button" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] hover:bg-[var(--accent)] text-xs font-semibold text-[var(--foreground)]">
               清除篩選
             </button>
@@ -6753,7 +6724,6 @@
       } else {
         stopsBodyHtml = visibleStops.map(({ stop, origIdx, stopInfo }) => {
           const isExpanded = stop.id === state.expandedBusStopId;
-          const stopSeqNum = stop.seq || origIdx + 1;
           const etaRes = getLiveBusStopETAs(bus, state.busDirection, stop);
           const firstItem = etaRes.items[0];
           const isSaved = state.savedStops.some(s =>
@@ -6826,10 +6796,8 @@
           return `
             <div class="bus-timeline-item relative pl-8 pb-3">
               <div class="timeline-line" style="background:${bus.color};opacity:0.35"></div>
-              <div class="absolute left-0 top-2.5 w-6 h-6 rounded-full border-2 flex items-center justify-center text-[11px] font-bold tabular-nums"
-                style="${isExpanded ? `background:${bus.color};border-color:${bus.color};color:${textColor}` : `background:var(--card);border-color:${bus.color};color:${bus.color}`}"
-                title="第 ${stopSeqNum} 站">
-                ${stopSeqNum}
+              <div class="absolute left-[4px] top-3 w-4 h-4 rounded-full border-2"
+                style="${isExpanded ? `background:${bus.color};border-color:${bus.color}` : `background:var(--card);border-color:${bus.color}`}">
               </div>
 
               <div class="rounded-lg border ${isExpanded ? 'border-[var(--primary)] bg-[var(--content)]' : 'border-[var(--card-border)] hover:bg-[var(--content)]'} transition-colors overflow-hidden">
@@ -6851,19 +6819,15 @@
                 ${isExpanded ? `
                   <div class="px-3.5 pb-3.5 pt-2 border-t border-[var(--card-border)] space-y-2.5">
                     ${expandedCardsHtml}
-                    <div class="flex flex-wrap items-center gap-1.5 px-2.5 py-2 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-xs">
-                      <span class="px-1.5 py-0.5 rounded bg-[var(--content)] border border-[var(--border)] font-mono font-semibold tabular-nums text-[var(--foreground)]">第 ${stopSeqNum} 站</span>
-                      ${stopInfo.poleCode ? `<span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-mono font-bold tabular-nums">站柱編號 ${escapeHtml(stopInfo.poleCode)}</span>` : ''}
-                      ${stopInfo.officialId ? `
-                        <span class="text-[var(--muted-foreground)]">${stopInfo.isCtbSixDigit ? '官方巴士站編號：' : '官方車站代碼：'}<code class="font-mono text-[var(--foreground)] select-all break-all">${escapeHtml(stopInfo.officialId)}</code></span>
-                      ` : ''}
-                      ${stopInfo.copyCode ? `
-                        <button type="button" data-copy-code="${escapeHtml(stopInfo.copyCode)}"
+                    ${stopInfo.poleCode ? `
+                      <div class="flex flex-wrap items-center gap-2 px-2.5 py-2 rounded-md bg-[var(--card)] border border-[var(--card-border)] text-xs">
+                        <span class="px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-mono font-bold tabular-nums">九巴站柱編號 ${escapeHtml(stopInfo.poleCode)}</span>
+                        <button type="button" data-copy-code="${escapeHtml(stopInfo.poleCode)}"
                           class="btn-copy-stop-code px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)] transition-colors shrink-0">
                           複製編號
                         </button>
-                      ` : ''}
-                    </div>
+                      </div>
+                    ` : ''}
                     ${(mtrChips || stop.stopId) ? `
                       <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
@@ -6957,13 +6921,13 @@
           <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] px-3 py-2 rounded-lg border border-[var(--card-border)]">
             ${bus.fare > 0 ? `<span>參考車費：<strong class="text-[var(--foreground)] tabular-nums">$${bus.fare.toFixed(1)}</strong></span>` : ''}
             <span>共 <strong class="text-[var(--foreground)] tabular-nums">${orderedStops.length}</strong> 個官方車站</span>
-            <span>顯示巴士站序號及官方站編號・點擊車站查實時班次</span>
+            <span>${bus.operator === 'CTB' ? '點擊車站查實時班次' : '顯示九巴站柱編號・點擊車站查實時班次'}</span>
           </div>
 
           ${showStopFilter ? `
             <div class="relative">
               <input id="bus-stop-filter" type="text" value="${escapeHtml(state.busStopFilter)}"
-                placeholder="篩選此路線車站（站名、站序或巴士站編號，如 KT622、001313）"
+                placeholder="篩選此路線車站（站名或九巴站柱編號，如 KT622）"
                 class="w-full pl-8 pr-8 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder-[var(--placeholder)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
               <svg class="w-3.5 h-3.5 text-[var(--muted-foreground)] absolute left-2.5 top-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
               ${state.busStopFilter ? `<button id="bus-stop-filter-clear" type="button" class="absolute right-2 top-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] px-1 py-0.5" title="清除篩選">✕</button>` : ''}
