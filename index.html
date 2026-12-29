@@ -10,6 +10,8 @@
   <meta name="theme-color" content="#0f62fe" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f62fe'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-size='34' font-weight='700' fill='white' font-family='sans-serif'%3E%E8%A1%8C%3C/text%3E%3C/svg%3E" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
       --background: #f3f5f8;
@@ -330,6 +332,64 @@
     }
     .ios-panel-enter {
       animation: iosPanelIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    /* ==================== Interactive Bus Stop Map (Leaflet) ==================== */
+    #bus-stop-map-canvas {
+      width: 100%;
+      height: 230px;
+      z-index: 1;
+      transition: height 0.2s ease;
+      background: var(--content);
+    }
+    #bus-stop-map-canvas.map-expanded {
+      height: 360px;
+    }
+    :root.dark #bus-stop-map-canvas .leaflet-tile-pane {
+      filter: brightness(0.86) contrast(1.06);
+    }
+    .bus-map-pin {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.4);
+      transition: transform 0.15s ease;
+    }
+    .bus-map-pin-active {
+      width: 24px;
+      height: 24px;
+      border-radius: 9999px;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 3px rgba(15, 98, 254, 0.32), 0 4px 12px rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .bus-gps-user-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #0A84FF;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(10, 132, 255, 0.26), 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+    .bus-map-label-tooltip {
+      background: var(--card) !important;
+      color: var(--foreground) !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 8px !important;
+      padding: 3px 8px !important;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18) !important;
+      white-space: nowrap !important;
+    }
+    .bus-map-label-tooltip::before {
+      border-top-color: var(--border) !important;
     }
   </style>
   <script>
@@ -729,6 +789,45 @@
             <button type="button" id="btn-bus-back" class="text-xs font-semibold text-[var(--link)] flex items-center gap-1">
               ← 返回附近巴士站
             </button>
+          </div>
+          <!-- Persistent Interactive Bus Stop Map (preserved across 20s live ETA refreshes) -->
+          <div id="bus-stop-map-card" class="hidden border-b border-[var(--card-border)] bg-[var(--card)]">
+            <div class="px-3.5 py-2 bg-[var(--content)] border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-bold text-[var(--foreground)] shrink-0">🗺 車站地圖位置</span>
+                <span id="bus-map-stop-title" class="text-xs text-[var(--muted-foreground)] truncate"></span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" id="btn-bus-map-center"
+                  class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-semibold text-[var(--foreground)]"
+                  title="將地圖置中於目前車站">
+                  🎯 置中
+                </button>
+                <button type="button" id="btn-bus-map-layer"
+                  class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)]"
+                  title="切換香港地政總署地圖或 OpenStreetMap">
+                  香港地圖
+                </button>
+                <button type="button" id="btn-bus-map-size"
+                  class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)]"
+                  title="放大或縮小地圖高度">
+                  展開
+                </button>
+                <a id="link-bus-map-gmaps" href="#" target="_blank" rel="noopener noreferrer"
+                  class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-[11px] font-semibold hover:opacity-90">
+                  ↗ 導航
+                </a>
+                <button type="button" id="btn-bus-map-toggle"
+                  class="px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[11px] font-medium text-[var(--foreground)]"
+                  title="收合或展開地圖">
+                  收合
+                </button>
+              </div>
+            </div>
+            <div id="bus-stop-map-body" class="relative">
+              <div id="bus-stop-map-canvas"></div>
+              <div id="bus-stop-map-fallback" class="hidden p-4 text-center text-xs text-[var(--muted-foreground)] space-y-2"></div>
+            </div>
           </div>
           <div id="bus-detail-content"></div>
         </div>
@@ -3001,7 +3100,15 @@
     }
 
     async function fetchKmbStopName(stopId) {
-      if (liveKmbStopCache[stopId]) return liveKmbStopCache[stopId];
+      const cached = liveKmbStopCache[stopId];
+      if (cached && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) return cached;
+      if (Array.isArray(liveKmbAllStops)) {
+        const hit = liveKmbAllStops.find(s => s.stopId === stopId);
+        if (hit && Number.isFinite(hit.lat) && Number.isFinite(hit.lng)) {
+          liveKmbStopCache[stopId] = { name: hit.name, en: hit.en, lat: hit.lat, lng: hit.lng };
+          return liveKmbStopCache[stopId];
+        }
+      }
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const res = await fetch(`${KMB_API}/stop/${encodeURIComponent(stopId)}`);
@@ -3219,7 +3326,8 @@
     }
 
     async function fetchCtbStopName(stopId) {
-      if (liveCtbStopCache[stopId]) return liveCtbStopCache[stopId];
+      const cached = liveCtbStopCache[stopId];
+      if (cached && Number.isFinite(cached.lat) && Number.isFinite(cached.lng)) return cached;
       try {
         const res = await fetch(`${CTB_API}/stop/${encodeURIComponent(stopId)}`);
         if (res.ok) {
@@ -3238,7 +3346,7 @@
           }
         }
       } catch {}
-      return { name: stopId, en: '' };
+      return cached || { name: stopId, en: '' };
     }
 
     async function hydrateLiveCtbRoute(bus, dir, forceRefresh = false) {
@@ -4064,6 +4172,375 @@
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: forceFresh ? 0 : 60000 }
       );
+    }
+
+    // =========================================================================
+    // 4A-3. INTERACTIVE BUS STOP LOCATION MAP (LEAFLET + HK LANDSD / OSM)
+    //       Persistent map inside #bus-stop-map-card — survives 20s ETA syncs
+    //       without flickering or resetting user pan/zoom.
+    // =========================================================================
+    const busMapState = {
+      map: null,
+      tileMode: 'landsd', // 'landsd' (HK Lands Department Official) | 'osm' (OpenStreetMap)
+      tileLayers: [],
+      tileErrorCount: 0,
+      markerGroup: null,
+      collapsed: false,
+      expanded: false,
+      lastFocusKey: '',
+      activeCenter: null // { lat, lng, label, zoom }
+    };
+
+    function resolveStopLatLng(stop, opGroup = 'KMB') {
+      if (!stop) return null;
+      const lat = Number(stop.lat);
+      const lng = Number(stop.lng);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+        return { lat, lng };
+      }
+      if (stop.stopId) {
+        const cache = opGroup === 'CTB' ? liveCtbStopCache[stop.stopId] : liveKmbStopCache[stop.stopId];
+        if (cache && Number.isFinite(cache.lat) && Number.isFinite(cache.lng) && cache.lat !== 0 && cache.lng !== 0) {
+          return { lat: cache.lat, lng: cache.lng };
+        }
+        if (opGroup !== 'CTB' && Array.isArray(liveKmbAllStops)) {
+          const hit = liveKmbAllStops.find(s => s.stopId === stop.stopId);
+          if (hit && Number.isFinite(hit.lat) && Number.isFinite(hit.lng)) {
+            return { lat: hit.lat, lng: hit.lng };
+          }
+        }
+      }
+      return null;
+    }
+
+    function applyBusMapTiles(mode = 'landsd') {
+      if (!busMapState.map || typeof L === 'undefined') return;
+      busMapState.tileLayers.forEach(tl => {
+        try { busMapState.map.removeLayer(tl); } catch {}
+      });
+      busMapState.tileLayers = [];
+      busMapState.tileErrorCount = 0;
+      busMapState.tileMode = mode;
+
+      if (mode === 'landsd') {
+        const base = L.tileLayer('https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/basemap/wgs84/{z}/{x}/{y}.png', {
+          maxZoom: 20,
+          attribution: '&copy; 香港地政總署 LandsD'
+        });
+        const labels = L.tileLayer('https://mapapi.geodata.gov.hk/gs/api/v1.0.0/xyz/label/hk/tc/wgs84/{z}/{x}/{y}.png', {
+          maxZoom: 20,
+          opacity: 0.95
+        });
+        base.on('tileerror', () => {
+          busMapState.tileErrorCount++;
+          if (busMapState.tileErrorCount >= 4 && busMapState.tileMode === 'landsd') {
+            applyBusMapTiles('osm');
+          }
+        });
+        base.addTo(busMapState.map);
+        labels.addTo(busMapState.map);
+        busMapState.tileLayers = [base, labels];
+      } else {
+        const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        });
+        osm.addTo(busMapState.map);
+        busMapState.tileLayers = [osm];
+      }
+
+      const layerBtn = document.getElementById('btn-bus-map-layer');
+      if (layerBtn) {
+        layerBtn.textContent = busMapState.tileMode === 'landsd' ? '香港地圖' : 'OSM 地圖';
+      }
+    }
+
+    function ensureBusStopMapInit() {
+      if (typeof L === 'undefined') return null;
+      const canvas = document.getElementById('bus-stop-map-canvas');
+      if (!canvas) return null;
+      if (!busMapState.map) {
+        busMapState.map = L.map(canvas, {
+          center: [22.3193, 114.1694],
+          zoom: 16,
+          zoomControl: true,
+          attributionControl: true
+        });
+        applyBusMapTiles(busMapState.tileMode);
+        busMapState.markerGroup = L.layerGroup().addTo(busMapState.map);
+      }
+      return busMapState.map;
+    }
+
+    function invalidateBusMapSoon() {
+      if (!busMapState.map) return;
+      setTimeout(() => {
+        try { busMapState.map.invalidateSize(false); } catch {}
+      }, 60);
+    }
+
+    function makeBusMapPinIcon(color, isActive, isCtb = false) {
+      if (isActive) {
+        const fg = isCtb ? '#111111' : '#FFFFFF';
+        return L.divIcon({
+          className: '',
+          html: `<div class="bus-map-pin-active" style="background:${color};color:${fg}">●</div>`,
+          iconSize: [24, 24],
+          iconAnchor: [12, 12]
+        });
+      }
+      return L.divIcon({
+        className: '',
+        html: `<div class="bus-map-pin" style="background:${color}"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+    }
+
+    function buildGoogleMapsWalkingUrl(lat, lng) {
+      return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(`${lat},${lng}`)}&travelmode=walking`;
+    }
+
+    function syncBusStopMap(options = {}) {
+      const card = document.getElementById('bus-stop-map-card');
+      const body = document.getElementById('bus-stop-map-body');
+      const canvas = document.getElementById('bus-stop-map-canvas');
+      const fallback = document.getElementById('bus-stop-map-fallback');
+      const titleEl = document.getElementById('bus-map-stop-title');
+      const gmapsLink = document.getElementById('link-bus-map-gmaps');
+      const toggleBtn = document.getElementById('btn-bus-map-toggle');
+      const sizeBtn = document.getElementById('btn-bus-map-size');
+      if (!card || !body || !canvas) return;
+
+      const forceCenter = !!options.forceCenter;
+      let focusStop = null;
+      let plotPoints = [];
+      let routePolylineCoords = null;
+      let routeColor = '#E31D1A';
+      let focusKey = '';
+      let showUserGps = false;
+
+      if (state.busViewMode === 'nearby') {
+        const g = state.nearbyGps;
+        if (g.status !== 'ready') {
+          card.classList.add('hidden');
+          return;
+        }
+        const visibleStops = getFilteredNearbyStops();
+        visibleStops.forEach(s => {
+          const ll = resolveStopLatLng(s, s.opGroup);
+          if (!ll) return;
+          const info = parseBusStopNumberInfo(s, s.opGroup);
+          plotPoints.push({
+            id: s.key,
+            kind: 'nearby',
+            stop: s,
+            opGroup: s.opGroup,
+            lat: ll.lat,
+            lng: ll.lng,
+            color: s.opGroup === 'CTB' ? '#F5B800' : '#E31D1A',
+            isCtb: s.opGroup === 'CTB',
+            cleanName: info.cleanName,
+            poleCode: info.poleCode,
+            label: info.poleCode ? `${info.cleanName} (${info.poleCode})` : info.cleanName,
+            isSelected: s.key === g.selectedStopKey
+          });
+        });
+        if (plotPoints.length === 0) {
+          card.classList.add('hidden');
+          return;
+        }
+        focusStop = plotPoints.find(p => p.isSelected) || plotPoints[0];
+        focusStop.isSelected = true;
+        focusKey = `nearby:${focusStop.id}`;
+        showUserGps = Number.isFinite(g.lat) && Number.isFinite(g.lng) && isWithinHongKong(g.lat, g.lng);
+      } else {
+        const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId) || BUS_ROUTES[0];
+        if (!bus) {
+          card.classList.add('hidden');
+          return;
+        }
+        const opGroup = getBusOperatorGroup(bus);
+        const orderedStops = getActiveBusStops(bus, state.busDirection);
+        routeColor = bus.color || (opGroup === 'CTB' ? '#F5B800' : '#E31D1A');
+        orderedStops.forEach((s, idx) => {
+          const ll = resolveStopLatLng(s, opGroup);
+          if (!ll) return;
+          const info = parseBusStopNumberInfo(s, opGroup);
+          plotPoints.push({
+            id: s.id,
+            kind: 'route',
+            stop: s,
+            origIdx: idx,
+            opGroup,
+            lat: ll.lat,
+            lng: ll.lng,
+            color: routeColor,
+            isCtb: opGroup === 'CTB',
+            cleanName: info.cleanName,
+            poleCode: info.poleCode,
+            label: info.poleCode ? `${info.cleanName} (${info.poleCode})` : info.cleanName,
+            isSelected: s.id === state.expandedBusStopId
+          });
+        });
+        if (plotPoints.length === 0) {
+          card.classList.add('hidden');
+          return;
+        }
+        focusStop = plotPoints.find(p => p.isSelected) || plotPoints[0];
+        focusStop.isSelected = true;
+        routePolylineCoords = plotPoints.map(p => [p.lat, p.lng]);
+        focusKey = `route:${bus.id}:${state.busDirection}:${focusStop.id}`;
+        showUserGps = Number.isFinite(state.nearbyGps.lat) && Number.isFinite(state.nearbyGps.lng) &&
+          isWithinHongKong(state.nearbyGps.lat, state.nearbyGps.lng);
+      }
+
+      // Show persistent map card & update header controls
+      card.classList.remove('hidden');
+      body.classList.toggle('hidden', busMapState.collapsed);
+      canvas.classList.toggle('map-expanded', busMapState.expanded);
+      if (toggleBtn) toggleBtn.textContent = busMapState.collapsed ? '顯示地圖' : '收合';
+      if (sizeBtn) sizeBtn.textContent = busMapState.expanded ? '縮小' : '展開';
+      if (titleEl) titleEl.textContent = focusStop.label;
+      if (gmapsLink) gmapsLink.href = buildGoogleMapsWalkingUrl(focusStop.lat, focusStop.lng);
+      busMapState.activeCenter = { lat: focusStop.lat, lng: focusStop.lng, label: focusStop.label, zoom: 17 };
+
+      if (busMapState.collapsed) return;
+
+      // Graceful fallback if Leaflet CDN has not loaded (or in non-browser environment)
+      if (typeof L === 'undefined') {
+        canvas.classList.add('hidden');
+        if (fallback) {
+          fallback.classList.remove('hidden');
+          const gUrl = buildGoogleMapsWalkingUrl(focusStop.lat, focusStop.lng);
+          const appleUrl = `https://maps.apple.com/?daddr=${encodeURIComponent(`${focusStop.lat},${focusStop.lng}`)}&dirflg=w`;
+          fallback.innerHTML = `
+            <div class="font-semibold text-[var(--foreground)]">${escapeHtml(focusStop.label)}</div>
+            <div class="font-mono tabular-nums">WGS84: ${focusStop.lat.toFixed(5)}, ${focusStop.lng.toFixed(5)}</div>
+            <div class="flex flex-wrap justify-center gap-2 pt-1">
+              <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">↗ Google Maps 導航</a>
+              <a href="${appleUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-semibold">↗ Apple 地圖</a>
+            </div>
+          `;
+        }
+        return;
+      }
+
+      canvas.classList.remove('hidden');
+      if (fallback) fallback.classList.add('hidden');
+
+      const map = ensureBusStopMapInit();
+      if (!map || !busMapState.markerGroup) return;
+      busMapState.markerGroup.clearLayers();
+
+      // 1. Optional route polyline in route mode
+      if (routePolylineCoords && routePolylineCoords.length >= 2) {
+        L.polyline(routePolylineCoords, {
+          color: routeColor,
+          weight: 4,
+          opacity: 0.72,
+          lineJoin: 'round'
+        }).addTo(busMapState.markerGroup);
+      }
+
+      // 2. Optional user GPS marker + accuracy ring
+      if (showUserGps) {
+        const uLat = state.nearbyGps.lat;
+        const uLng = state.nearbyGps.lng;
+        if (state.nearbyGps.accuracy && state.nearbyGps.accuracy <= 250) {
+          L.circle([uLat, uLng], {
+            radius: Math.min(state.nearbyGps.accuracy, 120),
+            color: '#0A84FF',
+            weight: 1,
+            fillColor: '#0A84FF',
+            fillOpacity: 0.12,
+            interactive: false
+          }).addTo(busMapState.markerGroup);
+        }
+        L.marker([uLat, uLng], {
+          icon: L.divIcon({
+            className: '',
+            html: '<div class="bus-gps-user-dot"></div>',
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+          }),
+          zIndexOffset: 400
+        }).bindTooltip(escapeHtml(state.nearbyGps.label || '目前位置'), {
+          direction: 'top',
+          offset: [0, -10]
+        }).addTo(busMapState.markerGroup);
+      }
+
+      // 3. Plot all bus stop markers (clickable!)
+      plotPoints.forEach(pt => {
+        const marker = L.marker([pt.lat, pt.lng], {
+          icon: makeBusMapPinIcon(pt.color, pt.isSelected, pt.isCtb),
+          zIndexOffset: pt.isSelected ? 600 : 100
+        });
+
+        marker.bindTooltip(escapeHtml(pt.label), {
+          permanent: pt.isSelected,
+          direction: 'top',
+          offset: [0, pt.isSelected ? -14 : -10],
+          className: pt.isSelected ? 'bus-map-label-tooltip' : ''
+        });
+
+        marker.on('click', async () => {
+          if (pt.kind === 'nearby') {
+            state.busViewMode = 'nearby';
+            state.nearbyGps.selectedStopKey = pt.id;
+            renderNearbyStopsList();
+            renderNearbyStopDetail();
+            fetchNearbyStopEtas(pt.stop, false);
+          } else {
+            state.expandedBusStopId = pt.id;
+            renderBusDetail(true);
+            const bus = BUS_ROUTES.find(b => b.id === state.selectedBusId);
+            if (bus && pt.stop.stopId) {
+              if (bus.operator === 'CTB') {
+                await fetchLiveCtbStopEta(bus, state.busDirection, pt.stop);
+              } else {
+                await fetchLiveKmbStopEta(bus, state.busDirection, pt.stop);
+              }
+              if (state.activeTab === 'bus' && state.selectedBusId === bus.id) {
+                renderBusDetail(true);
+              }
+            }
+          }
+        });
+
+        marker.addTo(busMapState.markerGroup);
+      });
+
+      // 4. Move camera ONLY when focus target changes or user explicitly requests re-center
+      if (forceCenter || busMapState.lastFocusKey !== focusKey) {
+        busMapState.lastFocusKey = focusKey;
+        if (state.busViewMode === 'nearby' && showUserGps && !forceCenter) {
+          const dist = haversineMeters(state.nearbyGps.lat, state.nearbyGps.lng, focusStop.lat, focusStop.lng);
+          if (dist <= 900) {
+            const bounds = L.latLngBounds(
+              [state.nearbyGps.lat, state.nearbyGps.lng],
+              [focusStop.lat, focusStop.lng]
+            );
+            map.fitBounds(bounds, { padding: [44, 44], maxZoom: 17, animate: true });
+          } else {
+            map.setView([focusStop.lat, focusStop.lng], 17, { animate: true });
+          }
+        } else {
+          map.setView([focusStop.lat, focusStop.lng], 17, { animate: true });
+        }
+      }
+
+      invalidateBusMapSoon();
+    }
+
+    function focusBusStopOnMap() {
+      busMapState.collapsed = false;
+      syncBusStopMap({ forceCenter: true });
+      const card = document.getElementById('bus-stop-map-card');
+      if (card && typeof card.scrollIntoView === 'function') {
+        try { card.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch {}
+      }
     }
 
     // =========================================================================
@@ -7200,6 +7677,7 @@
       const g = state.nearbyGps;
 
       if (g.status === 'idle' || g.status === 'locating' || g.status === 'loading') {
+        syncBusStopMap();
         container.innerHTML = `
           <div class="p-8 text-center space-y-3">
             <div class="text-base font-bold text-[var(--foreground)]">📍 ${g.status === 'loading' ? '正在載入附近巴士站及實時到站...' : '正在 GPS 定位你的位置...'}</div>
@@ -7217,6 +7695,7 @@
       }
 
       if (g.status === 'outside_hk' || g.status === 'error') {
+        syncBusStopMap();
         container.innerHTML = `
           <div class="p-8 text-center space-y-3">
             <div class="text-base font-bold text-[var(--foreground)]">📍 ${g.status === 'outside_hk' ? 'GPS 位置不在香港範圍內' : '未能取得 GPS 位置'}</div>
@@ -7236,6 +7715,7 @@
       const visibleStops = getFilteredNearbyStops();
       let stop = visibleStops.find(s => s.key === g.selectedStopKey) || visibleStops[0] || null;
       if (!stop) {
+        syncBusStopMap();
         container.innerHTML = `
           <div class="p-8 text-center space-y-3">
             <div class="text-sm font-semibold text-[var(--foreground)]">${g.ctbHydrating ? '正在搜尋附近城巴巴士站...' : '請從左側選擇一個附近巴士站'}</div>
@@ -7412,6 +7892,8 @@
           });
         });
       });
+
+      syncBusStopMap();
     }
 
     function renderBusList() {
@@ -7678,6 +8160,7 @@
         document.getElementById('bus-list-pane').classList.add('hidden');
         document.getElementById('bus-detail-pane').classList.remove('hidden');
         document.getElementById('bus-mobile-back').classList.remove('hidden');
+        invalidateBusMapSoon();
       }
     }
 
@@ -7833,6 +8316,8 @@
             }
           }
 
+          const stopLatLng = isExpanded ? resolveStopLatLng(stop, currentOpGroup) : null;
+
           return `
             <div class="bus-timeline-item relative pl-8 pb-3">
               <div class="timeline-line" style="background:${bus.color};opacity:0.35"></div>
@@ -7868,17 +8353,29 @@
                         </button>
                       </div>
                     ` : ''}
-                    ${(mtrChips || stop.stopId) ? `
+                    ${(mtrChips || stop.stopId || stopLatLng) ? `
                       <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <div class="flex flex-wrap items-center gap-1.5">
                           ${mtrChips ? `<span class="text-xs text-[var(--muted-foreground)]">鄰近港鐵：</span>${mtrChips}` : ''}
                         </div>
-                        ${stop.stopId ? `
-                          <button type="button" data-save-idx="${origIdx}"
-                            class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
-                            ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
-                          </button>
-                        ` : ''}
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          ${stopLatLng ? `
+                            <button type="button"
+                              class="btn-focus-stop-map px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)] transition-colors">
+                              🗺 地圖定位
+                            </button>
+                            <a href="${buildGoogleMapsWalkingUrl(stopLatLng.lat, stopLatLng.lng)}" target="_blank" rel="noopener noreferrer"
+                              class="px-2.5 py-1 rounded-md text-xs font-semibold border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--link)] transition-colors">
+                              ↗ 步行導航
+                            </a>
+                          ` : ''}
+                          ${stop.stopId ? `
+                            <button type="button" data-save-idx="${origIdx}"
+                              class="btn-toggle-save px-2.5 py-1 rounded-md text-xs font-semibold border transition-colors ${isSaved ? 'border-[var(--warning)] bg-[var(--card)] text-[var(--foreground)]' : 'border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] text-[var(--foreground)]'}">
+                              ${isSaved ? '★ 已收藏此站' : '☆ 收藏此站'}
+                            </button>
+                          ` : ''}
+                        </div>
                       </div>
                     ` : ''}
                   </div>
@@ -8142,6 +8639,12 @@
           pollSavedStopsLive();
         });
       });
+
+      container.querySelectorAll('.btn-focus-stop-map').forEach(btn => {
+        btn.addEventListener('click', () => focusBusStopOnMap());
+      });
+
+      syncBusStopMap();
     }
 
     // =========================================================================
@@ -10097,6 +10600,7 @@
           renderBusList();
           renderBusDetail();
         }
+        invalidateBusMapSoon();
         pollSavedStopsLive();
       } else if (targetTab === 'gmb') {
         if (!state.gmbAllRoutes.loaded) fetchGmbAllRoutes();
@@ -10433,6 +10937,34 @@
       document.getElementById('btn-bus-back').addEventListener('click', () => {
         document.getElementById('bus-list-pane').classList.remove('hidden');
         document.getElementById('bus-mobile-back').classList.add('hidden');
+      });
+
+      // Interactive Bus Stop Map toolbar controls
+      document.getElementById('btn-bus-map-center')?.addEventListener('click', () => {
+        busMapState.collapsed = false;
+        syncBusStopMap({ forceCenter: true });
+      });
+      document.getElementById('btn-bus-map-layer')?.addEventListener('click', () => {
+        const nextMode = busMapState.tileMode === 'landsd' ? 'osm' : 'landsd';
+        busMapState.tileMode = nextMode;
+        applyBusMapTiles(nextMode);
+      });
+      document.getElementById('btn-bus-map-size')?.addEventListener('click', () => {
+        busMapState.expanded = !busMapState.expanded;
+        const canvas = document.getElementById('bus-stop-map-canvas');
+        const sizeBtn = document.getElementById('btn-bus-map-size');
+        if (canvas) canvas.classList.toggle('map-expanded', busMapState.expanded);
+        if (sizeBtn) sizeBtn.textContent = busMapState.expanded ? '縮小' : '展開';
+        invalidateBusMapSoon();
+      });
+      document.getElementById('btn-bus-map-toggle')?.addEventListener('click', () => {
+        busMapState.collapsed = !busMapState.collapsed;
+        syncBusStopMap({ forceCenter: false });
+      });
+      window.addEventListener('load', () => {
+        if (state.activeTab === 'bus') {
+          syncBusStopMap({ forceCenter: false });
+        }
       });
 
       // Green Minibus (GMB) search & mobile back listeners
