@@ -798,7 +798,7 @@
               </div>
               <button id="btn-bus-live-lookup" type="button"
                 class="px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0 whitespace-nowrap"
-                title="同時向九巴（data.etabus.gov.hk）及城巴（rt.data.gov.hk）查詢此路線實時到站">
+                title="同時向九巴及城巴查詢此路線實時到站">
                 查實時
               </button>
               <button id="btn-bus-gps-nearby" type="button"
@@ -881,7 +881,7 @@
           <div class="text-xs font-bold text-[var(--foreground)] flex items-center gap-1.5">
             <span>★ 已收藏常用小巴站</span>
           </div>
-          <span class="text-xs text-[var(--muted-foreground)]">data.etagmb.gov.hk 實時倒數</span>
+          <span class="text-xs text-[var(--muted-foreground)]">實時倒數</span>
         </div>
         <div id="gmb-saved-stops-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
       </div>
@@ -900,7 +900,7 @@
               <button id="btn-gmb-live-lookup" type="button"
                 class="px-3 py-2 rounded-lg text-white text-xs font-semibold hover:opacity-90 shrink-0 whitespace-nowrap"
                 style="background:#008751"
-                title="直接向運輸署 data.etagmb.gov.hk 查詢此專線小巴路線實時到站">
+                title="查詢此專線小巴路線實時到站">
                 查小巴
               </button>
             </div>
@@ -2528,7 +2528,7 @@
       const cacheKey = `${bus.id}:${dir}`;
       const cached = liveBusRouteCache[cacheKey];
       if (!cached) {
-        return { status: 'loading', items: [], sourceLabel: 'data.etabus.gov.hk', dataTimestamp: '' };
+        return { status: 'loading', items: [], sourceLabel: '九巴／龍運實時', dataTimestamp: '' };
       }
 
       // Check per-stop authoritative ETA first (from /eta/{stop_id}/{route}/1 or Citybus /eta/CTB/{stop_id}/{route})
@@ -3040,7 +3040,7 @@
         fare: 0,
         freqPeak: 0,
         freqOff: 0,
-        hours: group === 'CTB' ? 'rt.data.gov.hk 官方實時' : 'data.etabus.gov.hk 官方實時',
+        hours: '實時到站',
         orig: meta.orig || dirEntry?.orig || '',
         dest: meta.dest || dirEntry?.dest || '',
         stops: []
@@ -3235,7 +3235,7 @@
           stops: null, etaBySeq: {}, etaByStopId: {},
           origTc: '', destTc: '', hasReverse: true,
           fetchedAt: 0, dataTimestamp: '', isLive: false, loading: true, error: null,
-          sourceLabel: 'data.etabus.gov.hk（九巴／龍運官方實時）'
+          sourceLabel: '九巴／龍運實時'
         };
       } else {
         liveBusRouteCache[cacheKey].loading = true;
@@ -3250,7 +3250,7 @@
         const dirMeta = dir === 0 ? meta.outbound : meta.inbound;
         const otherMeta = dir === 0 ? meta.inbound : meta.outbound;
         if (!dirMeta && !otherMeta) {
-          throw new Error(`data.etabus.gov.hk 找不到九巴路線 ${bus.route}`);
+          throw new Error(`找不到九巴路線 ${bus.route}`);
         }
         if (!dirMeta && otherMeta) {
           throw new Error(`路線 ${bus.route} 為單向／循環線，沒有相反方向`);
@@ -3318,7 +3318,7 @@
           isLive: true,
           loading: false,
           error: null,
-          sourceLabel: 'data.etabus.gov.hk（九巴／龍運官方實時）'
+          sourceLabel: '九巴／龍運實時'
         };
 
         // Also update the expanded stop directly via /eta/{stop_id}/{route}/{st} for maximum accuracy
@@ -3331,7 +3331,7 @@
         return liveBusRouteCache[cacheKey];
       } catch (err) {
         liveBusRouteCache[cacheKey].loading = false;
-        liveBusRouteCache[cacheKey].error = err?.message || '無法連線至 data.etabus.gov.hk';
+        liveBusRouteCache[cacheKey].error = err?.message || '暫時無法連線實時數據';
         return null;
       }
     }
@@ -3411,7 +3411,7 @@
           stops: null, etaBySeq: {}, etaByStopId: {},
           origTc: '', destTc: '', hasReverse: true,
           fetchedAt: 0, dataTimestamp: '', isLive: false, loading: true, error: null,
-          sourceLabel: 'rt.data.gov.hk（城巴官方實時）'
+          sourceLabel: '城巴實時'
         };
       } else {
         liveBusRouteCache[cacheKey].loading = true;
@@ -5340,7 +5340,7 @@
       try {
         const variations = await fetchGmbRouteVariations(region, routeCode);
         if (!variations || variations.length === 0) {
-          throw new Error(`data.etagmb.gov.hk 找不到 ${GMB_REGION_META[region]?.name || region} ${routeCode} 號專線小巴`);
+          throw new Error(`找不到 ${GMB_REGION_META[region]?.name || region} ${routeCode} 號專線小巴`);
         }
 
         const safeVarIdx = Math.min(varIdx, variations.length - 1);
@@ -5398,7 +5398,7 @@
         return { variations, variation, direction, stops };
       } catch (err) {
         liveGmbViewState.loading = false;
-        liveGmbViewState.error = err?.message || '無法連線至 data.etagmb.gov.hk';
+        liveGmbViewState.error = err?.message || '暫時無法連線專線小巴實時數據';
         return null;
       }
     }
@@ -6432,7 +6432,7 @@
             }
             const liveRes = officialStop
               ? getLiveBusStopETAs(bus, dir, officialStop)
-              : { status: liveCache?.error ? 'error' : 'loading', items: [], sourceLabel: 'data.etabus.gov.hk' };
+              : { status: liveCache?.error ? 'error' : 'loading', items: [], sourceLabel: '九巴／龍運實時' };
             const firstWaitMin = (liveRes.status === 'live' && liveRes.items[0]) ? liveRes.items[0].etaMin : 5;
             const rideMin = Math.max(8, Math.round(stopCount * (bus.category === 'AIR' ? 5.5 : 3.8)));
             const walkStartMin = boardMatch?.walkMin || 0;
@@ -7293,7 +7293,7 @@
           </span>
         `).join('');
       } else if (lr.status === 'loading') {
-        etaRowHtml = `<span class="text-xs text-[var(--muted-foreground)]">正在向 data.etabus.gov.hk 讀取實時班次...</span>`;
+        etaRowHtml = `<span class="text-xs text-[var(--muted-foreground)]">正在讀取實時班次...</span>`;
       } else if (lr.status === 'error') {
         etaRowHtml = `<span class="text-xs text-[var(--error)]">未能連線官方實時 API</span>`;
       } else {
@@ -7693,7 +7693,7 @@
         } else {
           const list = document.getElementById('bus-route-list');
           if (list) {
-            list.innerHTML = `<div class="p-6 text-center text-sm text-[var(--error)]">九巴（data.etabus.gov.hk）及城巴（rt.data.gov.hk）均找不到「${escapeHtml(targetRoute)}」線，請確認路線號碼（例如 1A、2、6、15、40X、101、968）</div>`;
+            list.innerHTML = `<div class="p-6 text-center text-sm text-[var(--error)]">九巴及城巴均找不到「${escapeHtml(targetRoute)}」線，請確認路線號碼（例如 1A、2、6、15、40X、101、968）</div>`;
           }
         }
       } finally {
@@ -8009,7 +8009,7 @@
       if (isLoading) {
         bodyHtml = `
           <div class="p-8 text-center space-y-2">
-            <div class="text-sm font-semibold text-[var(--foreground)]">正在向 ${stop.opGroup === 'CTB' ? '城巴官方 API' : 'data.etabus.gov.hk'} 查詢「${escapeHtml(stop.cleanName)}」所有可候車巴士...</div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在查詢「${escapeHtml(stop.cleanName)}」所有可候車巴士...</div>
             <div class="text-xs text-[var(--muted-foreground)]">只顯示官方實時數據，絕不使用假時間</div>
           </div>
         `;
@@ -8356,8 +8356,7 @@
                 <div class="text-xs text-[var(--muted-foreground)] flex items-center flex-wrap gap-1.5 mt-0.5">
                   <span class="font-medium text-[var(--foreground)]">${escapeHtml(companyTag)}</span>
                   ${dualChip}
-                  <span>・</span>
-                  <span>${item.opGroup === 'CTB' ? '城巴官方實時' : 'data.etabus.gov.hk'}</span>
+                  
                   ${item.fare > 0 ? `<span>・</span><span class="tabular-nums">$${item.fare.toFixed(1)}</span>` : ''}
                 </div>
               </div>
@@ -8495,7 +8494,7 @@
       if (isLoadingLive && !isLiveRoute) {
         stopsBodyHtml = `
           <div class="p-8 text-center space-y-2">
-            <div class="text-sm font-semibold text-[var(--foreground)]">正在向 ${bus.operator === 'CTB' ? 'rt.data.gov.hk（城巴）' : 'data.etabus.gov.hk（九巴）'} 載入「${bus.route}」線官方車站及實時到站時間...</div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在載入「${bus.route}」線車站及實時到站時間...</div>
             <div class="text-xs text-[var(--muted-foreground)]">只顯示官方實時數據，絕不使用假時間</div>
           </div>
         `;
@@ -8504,7 +8503,7 @@
           <div class="p-8 text-center space-y-3">
             <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(apiError)}</div>
             <button id="btn-retry-bus-api" type="button" class="px-3.5 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">
-              ↻ 重新連線 ${bus.operator === 'CTB' ? '城巴官方 API' : 'data.etabus.gov.hk'}
+              ↻ 重新連線
             </button>
           </div>
         `;
@@ -9225,7 +9224,7 @@
                 <div class="text-xs text-[var(--muted-foreground)] flex items-center gap-1.5 mt-0.5 truncate">
                   <span>${regMeta.fullName}</span>
                   <span>・</span>
-                  <span>data.etagmb.gov.hk 實時</span>
+                  <span>實時到站</span>
                 </div>
               </div>
             </div>
@@ -9269,7 +9268,7 @@
           directoryHtml = `
             <div class="p-3.5 space-y-4 bg-[var(--card)]">
               <div class="text-xs font-semibold text-[var(--foreground)] border-b border-[var(--card-border)] pb-2">
-                運輸署全港專線小巴路線總覽（data.etagmb.gov.hk）
+                全港專線小巴路線總覽
               </div>
               ${sections}
             </div>
@@ -9293,7 +9292,7 @@
               <button id="btn-gmb-direct-query" type="button"
                 class="px-3.5 py-2 rounded-lg text-white text-xs font-semibold hover:opacity-90"
                 style="background:#008751">
-                向 data.etagmb.gov.hk 直接查詢「${escapeHtml(qUpper)}」號小巴 →
+                查詢「${escapeHtml(qUpper)}」號小巴實時到站 →
               </button>
             ` : '<div class="text-xs text-[var(--muted-foreground)]">請輸入小巴路線號碼（如 1、4C、27M、44、101M、807K）或切換地區篩選</div>'}
           </div>
@@ -9378,7 +9377,7 @@
       if (liveGmbViewState.loading && stops.length === 0) {
         stopsBodyHtml = `
           <div class="p-8 text-center space-y-2">
-            <div class="text-sm font-semibold text-[var(--foreground)]">正在向運輸署 data.etagmb.gov.hk 載入「${regMeta.name} ${escapeHtml(code)}」官方小巴站及實時到站...</div>
+            <div class="text-sm font-semibold text-[var(--foreground)]">正在載入「${regMeta.name} ${escapeHtml(code)}」小巴站及實時到站...</div>
             <div class="text-xs text-[var(--muted-foreground)]">100% 官方 GPS 實時數據，絕無模擬假時間</div>
           </div>
         `;
@@ -9387,7 +9386,7 @@
           <div class="p-8 text-center space-y-3">
             <div class="text-sm font-semibold text-[var(--error)]">${escapeHtml(liveGmbViewState.error)}</div>
             <button id="btn-retry-gmb-api" type="button" class="px-3.5 py-2 rounded-lg text-white text-xs font-semibold" style="background:#008751">
-              ↻ 重新連線 data.etagmb.gov.hk
+              ↻ 重新連線
             </button>
           </div>
         `;
@@ -9444,7 +9443,7 @@
                 </div>
               `;
             } else if (!etaRes) {
-              expandedHtml = `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">正在向 data.etagmb.gov.hk 讀取此站最新小巴班次...</div>`;
+              expandedHtml = `<div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">正在讀取此站最新小巴班次...</div>`;
             } else {
               expandedHtml = `
                 <div class="p-3 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">
@@ -9985,7 +9984,7 @@
         if (!liveEntry || liveEntry.status === 'loading') {
           bodyHtml = `
             <div class="p-4 text-center text-xs text-[var(--muted-foreground)]">
-              正在向 rt.data.gov.hk 讀取 ${line.name} ${st.name}站實時班次...
+              正在讀取 ${line.name} ${st.name}站實時班次...
             </div>
           `;
         } else if (liveEntry.status === 'special') {
@@ -10595,7 +10594,7 @@
       if (!live || live.status === 'loading') {
         platformsHtml = `
           <div class="p-5 text-center rounded-lg border border-[var(--card-border)] bg-[var(--content)] text-xs text-[var(--muted-foreground)]">
-            正在向 rt.data.gov.hk 讀取「${st.name}輕鐵站」全部月台實時班次...
+            正在讀取「${st.name}輕鐵站」全部月台實時班次...
           </div>
         `;
       } else if (live.status === 'error') {
