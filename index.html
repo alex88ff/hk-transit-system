@@ -8104,16 +8104,8 @@
               ↻ 更新班次
             </button>
           </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${!isLoading && !etaCache?.error ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${!isLoading && !etaCache?.error ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
-              <span class="font-semibold text-[var(--foreground)] truncate">
-                此站可候車巴士（${routes.length} 條路線）${stop.opGroup === 'CTB' ? '・rt.data.gov.hk 官方實時' : '・data.etabus.gov.hk 官方實時'}
-              </span>
-              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・${dataTsClock}</span>` : ''}
-            </div>
-            <span id="bus-poll-countdown" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
+          <div class="text-xs font-semibold text-[var(--muted-foreground)]">
+            此站可候車巴士（${routes.length} 條路線）
           </div>
         </div>
 
@@ -8779,18 +8771,6 @@
           </div>
 
           ${dualOpSwitcherHtml}
-
-          <!-- Official Live Data Source Banner -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${isLiveRoute ? 'border-[var(--success)] bg-[var(--content)]' : (apiError ? 'border-[var(--error)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]')}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${isLiveRoute ? 'bg-[var(--success)] eta-live-dot' : (apiError ? 'bg-[var(--error)]' : 'bg-[var(--warning)]')}"></span>
-              <span class="font-semibold text-[var(--foreground)] truncate">
-                ${isLoadingLive && !isLiveRoute ? (bus.operator === 'CTB' ? '正在連線城巴官方 API...' : '正在連線 data.etabus.gov.hk...') : (isLiveRoute ? liveMeta.sourceLabel : (apiError || '準備讀取官方實時數據'))}
-              </span>
-              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${dataTsClock}</span>` : ''}
-            </div>
-            <span id="bus-poll-countdown" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
-          </div>
 
           ${nearestBusBannerHtml}
 
@@ -9547,18 +9527,6 @@
 
           ${variationsHtml}
 
-          <!-- Official GMB Live Sync Banner -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${stops.length > 0 ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${stops.length > 0 ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
-              <span class="font-semibold text-[var(--foreground)] truncate">
-                ${liveGmbViewState.loading && stops.length === 0 ? '正在連線 data.etagmb.gov.hk...' : 'data.etagmb.gov.hk（運輸署專線小巴官方實時）'}
-              </span>
-              ${dataTsClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${dataTsClock}</span>` : ''}
-            </div>
-            <span data-poll-countdown="1" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
-          </div>
-
           <div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[var(--muted-foreground)] bg-[var(--content)] px-3 py-2 rounded-lg border border-[var(--card-border)]">
             <span>服務時間：<strong class="text-[var(--foreground)] tabular-nums">${escapeHtml(hwSummary.hours)}</strong></span>
             <span>官方班次：<strong class="text-[var(--foreground)]">${escapeHtml(hwSummary.freq)}</strong></span>
@@ -10100,18 +10068,6 @@
               </button>
               ${linesHere.map(lc => `<span class="px-2 py-0.5 rounded text-xs font-bold" style="background:${MTR_LINES[lc].color};color:${MTR_LINES[lc].textColor}">${MTR_LINES[lc].name}</span>`).join('')}
             </div>
-          </div>
-
-          <!-- Official MTR Live Sync Banner -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${anyLive ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${anyLive ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
-              <span class="font-semibold text-[var(--foreground)] truncate">
-                ${anyLoading && !anyLive ? '正在連線港鐵官方實時 API...' : 'rt.data.gov.hk（港鐵官方實時）'}
-              </span>
-              ${sysTimeClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・${sysTimeClock}</span>` : ''}
-            </div>
-            <span data-poll-countdown="1" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
           </div>
 
           <!-- Quick Plan Buttons -->
@@ -10820,18 +10776,6 @@
             ` : ''}
           </div>
 
-          <!-- Official Light Rail Live Sync Banner -->
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg border ${live?.status === 'live' ? 'border-[var(--success)] bg-[var(--content)]' : 'border-[var(--card-border)] bg-[var(--content)]'}">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="w-2 h-2 rounded-full shrink-0 ${live?.status === 'live' ? 'bg-[var(--success)] eta-live-dot' : 'bg-[var(--warning)]'}"></span>
-              <span class="font-semibold text-[var(--foreground)] truncate">
-                ${(!live || live.status === 'loading') ? '正在連線港鐵輕鐵官方 API...' : 'rt.data.gov.hk（港鐵輕鐵官方實時）'}
-              </span>
-              ${sysTimeClock ? `<span class="text-[var(--muted-foreground)] hidden sm:inline tabular-nums">・官方時間戳 ${sysTimeClock}</span>` : ''}
-            </div>
-            <span data-poll-countdown="1" class="font-mono tabular-nums text-[var(--muted-foreground)] shrink-0">${nextPollIn} 秒後自動同步</span>
-          </div>
-
           ${nearestLrtBannerHtml}
 
           <!-- Live Per-Platform Arrival Board -->
@@ -11305,12 +11249,6 @@
         }
       });
 
-      const remain = Math.max(1, POLL_INTERVAL_SEC - state.lastRefreshSec);
-      const pollLabel = document.getElementById('bus-poll-countdown');
-      if (pollLabel) pollLabel.textContent = `${remain} 秒後自動同步`;
-      document.querySelectorAll('[data-poll-countdown]').forEach(el => {
-        el.textContent = `${remain} 秒後自動同步`;
-      });
       return anyExpired;
     }
 
